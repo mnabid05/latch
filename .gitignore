@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.sqlite*
+*.db
+*.db-*
+*.key
+audit.json
+checkpoint.json
+.DS_Store
