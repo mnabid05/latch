@@ -1,0 +1,2 @@
+# Optional only. Use a binary wheel with libpq >= 16 (checked at runtime).
+psycopg[binary]>=3.3,<3.4
