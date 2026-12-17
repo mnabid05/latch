@@ -65,7 +65,15 @@ class Store:
     insertion in one transaction, with the nonce committed in that same row.
     """
 
-    def __init__(self, location: str, key: bytes):
+    def __init__(self, location: str, key: bytes, *, checkpoint: dict | None = None):
+        self._anchor = None
+        if checkpoint is not None:
+            if (type(checkpoint) is not dict or set(checkpoint) != {"seq", "digest"}
+                    or type(checkpoint["seq"]) is not int or not 1 <= checkpoint["seq"] < 2**63
+                    or type(checkpoint["digest"]) is not str
+                    or not re.fullmatch("[0-9a-f]{64}", checkpoint["digest"])):
+                raise ValueError("A nonempty trusted checkpoint is required.")
+            self._anchor = (checkpoint["seq"], checkpoint["digest"])
         if not isinstance(key, bytes) or len(key) < 32:
             raise ValueError("Supply at least 32 bytes of secret key material.")
         self._key = hmac.digest(key, b"latch/audit/v1", "sha256")
@@ -116,6 +124,7 @@ class Store:
         return hmac.digest(self._key, message, "sha256").hex()
 
     def _verified_rows(self, db):
+        anchored = self._anchor is None
         previous = _GENESIS
         rows = db.execute(
             f"SELECT seq, body, previous, digest, nonce_digest FROM {self._table} ORDER BY seq"
@@ -129,8 +138,14 @@ class Store:
                 or not hmac.compare_digest(digest, self._sign(seq, previous, body, spent))
             ):
                 raise IntegrityError(f"Journal verification failed at record {expected}.")
+            if self._anchor and seq == self._anchor[0]:
+                if not hmac.compare_digest(digest, self._anchor[1]):
+                    raise IntegrityError("Journal diverges from trusted checkpoint.")
+                anchored = True
             yield seq, body, previous, digest, spent
             previous = digest
+        if not anchored:
+            raise IntegrityError("Journal ends before trusted checkpoint.")
 
     def append(self, event: dict, *, nonce: str | None = None,
                valid_ns: tuple[int, int] | None = None) -> dict:
