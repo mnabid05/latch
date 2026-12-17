@@ -1,0 +1,35 @@
+{
+  "agent": "Scout",
+  "session": "example",
+  "tool": "chat.post",
+  "destination": "#team",
+  "purpose": "Prepare a briefing from the selected sources.",
+  "payload": "Briefing draft based on Launch plan.",
+  "nodes": [
+    {
+      "id": "plan",
+      "label": "Launch plan",
+      "kind": "source",
+      "parents": [],
+      "trust": "trusted",
+      "sensitivity": "internal"
+    },
+    {
+      "id": "summary",
+      "label": "Briefing summary",
+      "kind": "transform",
+      "parents": [
+        "plan"
+      ]
+    },
+    {
+      "id": "draft",
+      "label": "Formatted draft",
+      "kind": "transform",
+      "parents": [
+        "summary"
+      ]
+    }
+  ],
+  "root": "draft"
+}
