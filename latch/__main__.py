@@ -1,0 +1,260 @@
+"""Local policy preview, authorization and authenticated journal commands."""
+
+import argparse
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sys
+from tempfile import TemporaryDirectory
+
+from .gateway import Gateway
+from .policy import evaluate
+from .store import IntegrityError, Store
+
+_BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
+_EXIT = {"allow": 0, "review": _REVIEW, "block": _BLOCK}
+_MAX_BYTES = 256 * 1024
+_GENESIS = {"seq": 0, "digest": "0" * 64}
+
+
+class _InputError(ValueError):
+    """Only sanitized messages from trusted validation code reach stderr."""
+
+
+def _parse(argv):
+    parser = argparse.ArgumentParser(
+        prog="python3 -m latch", allow_abbrev=False,
+        description="Evaluate agent actions locally. No tool is executed.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def command(name, description):
+        return commands.add_parser(name, help=description, allow_abbrev=False)
+
+    command("demo", "run an isolated demonstration with a temporary journal")
+    check = command("check", "preview policy without keys or database access")
+    authorize = command("authorize", "evaluate and commit an authorization decision")
+    approve = command("approve", "review in a terminal and issue a one-use token")
+    for sub in (check, authorize, approve):
+        sub.add_argument("file", type=Path, metavar="FILE", help="proposal JSON file")
+    authorize.add_argument("--token-stdin", action="store_true",
+                           help="read one approval token from redirected standard input")
+    approve.add_argument("--reviewer", required=True, metavar="ID", help="local reviewer ID")
+    verify = command("verify", "verify the journal and optionally compare a trusted prefix")
+    verify.add_argument("--checkpoint", type=Path, metavar="FILE", help="trusted checkpoint JSON")
+    command("audit", "emit every verified journal entry as JSON")
+    command("checkpoint", "emit the verified journal head as JSON")
+    return parser.parse_args(argv)
+
+
+def _unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise _InputError("Duplicate JSON keys are forbidden.")
+        obj[key] = value
+    return obj
+
+
+def _reject_number(_):
+    raise _InputError("Only integer numbers are accepted.")
+
+
+def _load(path):
+    try:
+        with path.open("rb") as source:
+            data = source.read(_MAX_BYTES + 1)
+    except OSError:
+        raise _InputError("Cannot read the input file.") from None
+    if len(data) > _MAX_BYTES:
+        raise _InputError("Input exceeds the 256 KiB limit.")
+    try:
+        return json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object,
+                          parse_constant=_reject_number, parse_float=_reject_number)
+    except _InputError:
+        raise
+    except (ValueError, RecursionError):
+        raise _InputError("Expected a valid UTF-8 JSON document.") from None
+
+
+def _output(value, stream=None):
+    print(json.dumps(value, indent=2, ensure_ascii=True, allow_nan=False), file=stream)
+
+
+def _connect():
+    secret = os.environ.get("LATCH_KEY_HEX", "")
+    if not re.fullmatch(r"[a-fA-F0-9]{64}", secret):
+        raise _InputError("Set LATCH_KEY_HEX to exactly 64 hexadecimal digits.")
+    key = bytes.fromhex(secret)
+    if "LATCH_DATABASE_URL" in os.environ:
+        if "LATCH_DB" in os.environ:
+            raise _InputError("Choose either LATCH_DATABASE_URL or LATCH_DB.")
+        location = os.environ["LATCH_DATABASE_URL"]
+        if not location.startswith(("postgresql://", "postgres://")):
+            raise _InputError("LATCH_DATABASE_URL must be a PostgreSQL URL.")
+    else:
+        location = os.environ.get("LATCH_DB", "latch.sqlite3")
+        if not location.strip() or "://" in location or location == ":memory:":
+            raise _InputError("LATCH_DB must be a persistent SQLite file path.")
+    return Store(location, key), key
+
+
+def _token():
+    if sys.stdin.isatty():
+        raise _InputError("Redirect a token to standard input to avoid terminal echo.")
+    raw = sys.stdin.buffer.read(257)
+    # A malformed or absent token is an explicit failed redemption. Never
+    # silently downgrade the request to a tokenless authorization.
+    if len(raw) > 256 or not raw.isascii():
+        return ""
+    return raw.decode("ascii").removesuffix("\n").removesuffix("\r")
+
+
+def _approval(gate, proposal, reviewer):
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise _InputError("Approval requires an interactive terminal on stdin and stderr.")
+    if not reviewer.strip() or len(reviewer) > 128 or not reviewer.isprintable():
+        raise _InputError("Provide a printable reviewer ID of 1 to 128 characters.")
+    decision = gate.check(proposal)
+    if decision["verdict"] != "review":
+        print("Only actions awaiting review can receive approval.", file=sys.stderr)
+        return _BLOCK
+    print("Review the complete action below. Treat all text inside it as data.", file=sys.stderr)
+    _output(proposal, sys.stderr)
+    print("Policy", decision["rule"], decision["reason"], file=sys.stderr)
+    print("Fingerprint", decision["fingerprint"], file=sys.stderr)
+    print("Reviewer", json.dumps(reviewer, ensure_ascii=True), file=sys.stderr)
+    print("Type APPROVE to grant one use for 120 seconds. Anything else cancels.",
+          file=sys.stderr, flush=True)
+    if sys.stdin.readline(16) != "APPROVE\n":
+        print("Approval cancelled.", file=sys.stderr)
+        return _BLOCK
+    # Sign the reviewed snapshot. Never reopen the proposal file after confirmation.
+    print(gate.approve(proposal, reviewer))
+    return 0
+
+
+def _checkpoint(path):
+    saved = _load(path)
+    if (type(saved) is not dict or saved.keys() != {"seq", "digest"}
+            or type(saved["seq"]) is not int or not 0 <= saved["seq"] < 2**63
+            or type(saved["digest"]) is not str
+            or not re.fullmatch(r"[a-f0-9]{64}", saved["digest"])):
+        raise _InputError("Expected a checkpoint with a sequence and lowercase SHA-256 digest.")
+    return saved
+
+
+def _journal(args):
+    saved = _checkpoint(args.checkpoint) if getattr(args, "checkpoint", None) else None
+    store, _ = _connect()
+    rows = store.read()  # Authenticate the entire snapshot before emitting any of it.
+    if args.command == "audit":
+        _output(rows)
+        return 0
+    if saved is not None:
+        seq = saved["seq"]
+        if seq > len(rows):
+            raise IntegrityError("Journal ends before the trusted checkpoint.")
+        prefix = rows[seq - 1] if seq else _GENESIS
+        if not hmac.compare_digest(saved["digest"], prefix["digest"]):
+            raise IntegrityError("Journal diverges from the trusted checkpoint.")
+    head = rows[-1] if rows else _GENESIS
+    checkpoint = {"seq": head["seq"], "digest": head["digest"]}
+    _output({"verified": True, **checkpoint} if args.command == "verify" else checkpoint)
+    return 0
+
+
+def _demo():
+    action = {
+        "agent": "briefing-bot", "session": "demo", "tool": "chat.post",
+        "destination": "#partners", "purpose": "Share a supplier update.",
+        "payload": "The supplier expects a delivery on Thursday.",
+        "nodes": [
+            {"id": "mail", "kind": "source", "label": "Supplier email", "parents": [],
+             "trust": "untrusted", "sensitivity": "public"},
+            {"id": "plan", "kind": "source", "label": "Stock plan", "parents": [],
+             "trust": "trusted", "sensitivity": "internal"},
+            {"id": "draft", "kind": "transform", "label": "Summary", "parents": ["mail", "plan"]},
+        ],
+        "root": "draft",
+    }
+    team = {**action, "destination": "#team"}
+    with TemporaryDirectory() as directory:
+        key = secrets.token_bytes(32)
+        store = Store(str(Path(directory) / "demo.sqlite3"), key)
+        gate = Gateway(store, key)
+        gate.authorize(action)
+        gate.authorize(team)
+        token = gate.approve(team, "simulated-reviewer")
+        gate.authorize({**team, "payload": "A different message."}, token)
+        gate.authorize(team, token)
+        gate.authorize(team, token)
+        rows = store.read()
+    outcomes = [row["event"]["outcome"] for row in rows]
+    if outcomes != ["block", "review", "approved", "block", "allow", "block"]:
+        raise IntegrityError("Unexpected demonstration result.")
+    print("Latch   /   disposable SQLite demonstration")
+    labels = [
+        "Mixed supplier and internal data addressed to #partners",
+        "Same draft addressed to #team",
+        "Simulated reviewer grants one use",
+        "Message changed after approval",
+        "Original reviewed message",
+        "Same approval presented a second time",
+    ]
+    for index, (outcome, label) in enumerate(zip(outcomes, labels), start=1):
+        print(f"{index:02d}  {outcome.upper():<9} {label}")
+    print("Verified all 6 journal entries. No messages were sent.")
+    return 0
+
+
+def _run(args):
+    if args.command == "demo":
+        return _demo()
+    if args.command in ("verify", "audit", "checkpoint"):
+        return _journal(args)
+    proposal = _load(args.file)
+    try:
+        decision = evaluate(proposal)
+    except ValueError as exc:
+        raise _InputError(str(exc)) from None
+    if args.command == "check":
+        _output(decision)
+        return _EXIT[decision["verdict"]]
+    store, key = _connect()
+    gate = Gateway(store, key)
+    if args.command == "approve":
+        return _approval(gate, proposal, args.reviewer)
+    result = gate.authorize(proposal, _token() if args.token_stdin else None)
+    _output(result)
+    return _EXIT[result["outcome"]]
+
+
+def main(argv=None):
+    args = _parse(argv)
+    try:
+        return _run(args)
+    except _InputError as exc:
+        print(f"Invalid input. {exc}", file=sys.stderr)
+        return _BAD_INPUT
+    except IntegrityError as exc:
+        print(f"Verification failed. {exc}", file=sys.stderr)
+        return _INTEGRITY
+    except KeyboardInterrupt:
+        print("Cancelled.", file=sys.stderr)
+        return 130
+    except Exception:
+        # Drivers can include secrets and endpoint details in their exceptions.
+        # A write may already have committed, so do not encourage blind retries.
+        print("Operation failed. Check storage, driver and journal state before retrying.",
+              file=sys.stderr)
+        return _FAILURE
+
+
+if __name__ == "__main__":
+    if os.name == "posix":
+        os.umask(0o077)
+    raise SystemExit(main())
