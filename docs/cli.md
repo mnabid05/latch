@@ -85,14 +85,15 @@ python3 -m latch verify --checkpoint "$anchor"
 - `verify --checkpoint FILE` also checks that the record at the saved sequence
   has the saved digest. Newer entries may follow it. A shortened or divergent
   history at that point fails verification. A deletion strictly after the
-  latest checkpoint can still go undetected. Checkpoints are compared only
-  when requested. Verification does not lock out later changes.
+  latest checkpoint can still go undetected. For continuous enforcement set
+  `LATCH_CHECKPOINT` as described below. One manual verification does
+  not lock out later changes.
 
 ## Persistent settings
 
 | Setting | Meaning |
 | --- | --- |
-| `LATCH_KEY_HEX` | Required for every command except `demo` and `check`. Supply 32 random bytes as exactly 64 hex digits. |
+| `LATCH_KEY_HEX` | Required for every command except `demo`, `check` and `replay`. Supply 32 random bytes as exactly 64 hex digits. |
 | `LATCH_DB` | Local SQLite file. Defaults to `latch.sqlite3` in the working directory. |
 | `LATCH_DATABASE_URL` | Optional PostgreSQL connection string. Unset `LATCH_DB` before using it. |
 
@@ -115,6 +116,7 @@ numbers are rejected. The policy validates the proposal's remaining fields.
 | 4 | Blocked action, rejected grant, cancelled review or action ineligible for approval |
 | 5 | Journal authentication, checkpoint comparison or demo verification failed |
 | 6 | Operation failed, including storage and driver errors |
+| 7 | Replay detected a changed rule or verdict |
 | 130 | Interrupted by the operator |
 
 Stop dispatch on every error. A failed connection or interrupted write can

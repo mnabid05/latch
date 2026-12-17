@@ -22,7 +22,7 @@ The policy tracks potential influence. It assumes an attacker can control extern
 | A model removes an input or claims a different identity | Three-field argument contract and accumulated reads in [broker tests](../tests/test_broker.py) | The process and source registry must remain trusted |
 | A draft, purpose or destination changes after confirmation | Proposal fingerprint and policy-version binding in [gateway tests](../tests/test_gateway.py) | Reviewers can still approve poor decisions |
 | Another source is read during review | Rebuild from the run’s current inputs before submitting | Reused session IDs or hidden shared memory break the isolation assumption |
-| Two workers redeem the same approval | Serialized writes and unique nonce digests in [storage tests](../tests/test_store.py) | A restored or independently writable database copy may forget a spend |
+| Two workers redeem the same approval | Serialized writes and unique nonce digests in [storage tests](../tests/test_store.py) | A restored or independently writable database copy may forget a spend after the pinned checkpoint |
 | The approval deadline passes during a slow write | Check before the write, inside the transaction and after commit | A separate tool can still delay the operation after authorization |
 | A journal row changes, disappears or moves | HMAC chain, sequence checks and a separately trusted checkpoint in [CLI tests](../tests/test_cli.py) | Unanchored tail deletion, a stolen key or journal replacement requires external controls |
 

@@ -31,6 +31,29 @@ The first command runs six decisions in a temporary SQLite journal. Watch the ch
 
 For a read-only policy check, run `python3 -m latch check examples/block.json`. The expected exit code is 4. Replace the example path with a downloaded proposal to check it independently. See the [operator guide](docs/cli.md) for interactive approvals, persistent storage and checkpoints.
 
+## Follow a decision across agents
+
+Run `python3 -m latch check examples/block.json --explain`. The result
+identifies the path from each input to the draft. One branch contributes
+outside influence and the other determines the data classification.
+
+- **Limit delegation.** The broker can restrict a run to exact tool and
+  destination pairs. Child runs inherit all observed sources. They can
+  narrow the permitted routes but cannot expand them.
+- **Cancel a grant.** An authenticated host can race a cancellation against
+  redemption. Only one transaction can spend the nonce on an intact journal.
+- **Detect rollback.** Set `LATCH_CHECKPOINT` to a protected, nonempty
+  checkpoint before authorizations. Each write verifies that history.
+- **Compare decisions.** Export the monitor log and run
+  `python3 -m latch replay latch-actions.json` to identify rule or verdict
+  changes without executing any tools.
+- **Review aggregate activity.** Run `python3 -m latch report` against
+  a configured journal to see counts without exporting identifiers.
+
+See [CLI recipes](docs/cli.md) and [delegation guidance](docs/integration.md).
+Run `python3 verify_release.py` for the offline tests, both demonstrations,
+the policy experiment and documentation link checks.
+
 ## Where enforcement happens
 
 | Component | Responsibility |
