@@ -145,3 +145,11 @@ Run `python3 -m latch check examples/block.json --explain`. Each source
 shows a shortest path to the final draft. The untrusted flag and the
 highest sensitivity can come from separate branches. The explanation
 omits raw text, recipients and labels. Use non-sensitive source IDs.
+
+## Replay exported actions
+
+Export a filtered action log from the monitor, then run
+`python3 -m latch replay latch-actions.json`. Replay checks up to 5,000
+records and 8 MiB without opening the database. Exit 7 indicates a changed
+rule or verdict. Exit 0 means the current policy agrees with the supplied
+labels. The export is untrusted and replay never grants permission.

@@ -1,0 +1,39 @@
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from latch.__main__ import main
+from latch.policy import evaluate
+from latch.replay import replay
+from tests.test_gateway import example
+
+
+class ReplayTests(unittest.TestCase):
+    def setUp(self):
+        p = example()
+        d = evaluate(p)
+        self.row = {"proposal": p, "time": "2026-01-01T00:00:00Z",
+                    "rule": d["rule"], "verdict": d["verdict"]}
+
+    def test_batch_drift_does_not_print_payload(self):
+        rows = [self.row, {**self.row, "verdict": "allow"}]
+        result = replay(rows)
+        self.assertEqual(result["current"]["review"], 2)
+        self.assertEqual([c["row"] for c in result["changes"]], [2])
+        self.assertNotIn(self.row["proposal"]["payload"], json.dumps(result))
+
+    def test_invalid_rows(self):
+        for bad in [None, [], [self.row]*5001, [self.row, {}], [{**self.row, "rule": "garbage"}]]:
+            with self.assertRaises(ValueError):
+                replay(bad)
+
+    def test_cli_status(self):
+        with TemporaryDirectory() as d, redirect_stdout(StringIO()):
+            f = Path(d) / "export.json"
+            f.write_text(json.dumps([self.row] * 600))
+            self.assertEqual(main(["replay", str(f)]), 0)
+            f.write_text(json.dumps([{**self.row, "rule": "OLD-01"}]))
+            self.assertEqual(main(["replay", str(f)]), 7)

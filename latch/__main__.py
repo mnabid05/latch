@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from .explain import explain
 from .gateway import Gateway
 from .policy import evaluate
+from .replay import replay
 from .store import IntegrityError, Store
 
 _BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
@@ -36,6 +37,8 @@ def _parse(argv):
         return commands.add_parser(name, help=description, allow_abbrev=False)
 
     command("demo", "run an isolated demonstration with a temporary journal")
+    compare = command("replay", "compare simulator exports with current policy")
+    compare.add_argument("file", type=Path, metavar="FILE")
     check = command("check", "preview policy without keys or database access")
     check.add_argument("--explain", action="store_true", help="include contributing paths")
     authorize = command("authorize", "evaluate and commit an authorization decision")
@@ -68,14 +71,14 @@ def _reject_number(_):
     raise _InputError("Only integer numbers are accepted.")
 
 
-def _load(path):
+def _load(path, limit=_MAX_BYTES):
     try:
         with path.open("rb") as source:
-            data = source.read(_MAX_BYTES + 1)
+            data = source.read(limit + 1)
     except OSError:
         raise _InputError("Cannot read the input file.") from None
-    if len(data) > _MAX_BYTES:
-        raise _InputError("Input exceeds the 256 KiB limit.")
+    if len(data) > limit:
+        raise _InputError(f"Input exceeds the {limit // 1024} KiB limit.")
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object,
                           parse_constant=_reject_number, parse_float=_reject_number)
@@ -226,6 +229,13 @@ def _run(args):
         return _demo()
     if args.command in ("verify", "audit", "checkpoint"):
         return _journal(args)
+    if args.command == "replay":
+        try:
+            report = replay(_load(args.file, limit=8 * 1024 * 1024))
+        except ValueError as exc:
+            raise _InputError(str(exc)) from None
+        _output(report)
+        return 7 if report["changes"] else 0
     proposal = _load(args.file)
     try:
         decision = evaluate(proposal)
