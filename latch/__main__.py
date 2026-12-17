@@ -14,6 +14,7 @@ from .explain import explain
 from .gateway import Gateway
 from .policy import evaluate
 from .replay import replay
+from .report import summarize
 from .store import IntegrityError, Store
 
 _BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
@@ -53,6 +54,7 @@ def _parse(argv):
     revoke.add_argument("--operator", required=True, metavar="ID")
     verify = command("verify", "verify the journal and optionally compare a trusted prefix")
     verify.add_argument("--checkpoint", type=Path, metavar="FILE", help="trusted checkpoint JSON")
+    command("report", "count verified events by policy rule and outcome")
     command("audit", "emit every verified journal entry as JSON")
     command("checkpoint", "emit the verified journal head as JSON")
     return parser.parse_args(argv)
@@ -164,6 +166,9 @@ def _journal(args):
     saved = _checkpoint(args.checkpoint) if getattr(args, "checkpoint", None) else None
     store, _ = _connect()
     rows = store.read()  # Authenticate the entire snapshot before emitting any of it.
+    if args.command == "report":
+        _output(summarize(rows))
+        return 0
     if args.command == "audit":
         _output(rows)
         return 0
@@ -227,7 +232,7 @@ def _demo():
 def _run(args):
     if args.command == "demo":
         return _demo()
-    if args.command in ("verify", "audit", "checkpoint"):
+    if args.command in ("verify", "audit", "checkpoint", "report"):
         return _journal(args)
     if args.command == "replay":
         try:

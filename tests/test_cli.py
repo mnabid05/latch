@@ -127,6 +127,14 @@ class CliTests(unittest.TestCase):
             self.assertEqual(5, self.cli(cmd, *args)[0])
         self.assertEqual(3, self.cli("check", self.file)[0])
 
+    def test_aggregate_report_excludes_identifiers(self):
+        self.cli("authorize", self.file)
+        code, out, _ = self.cli("report")
+        self.assertEqual(0, code)
+        self.assertEqual(json.loads(out)["by_outcome"], {"review": 1})
+        self.assertNotIn("fixture-bot", out)
+        self.assertNotIn("trial-1", out)
+
     def test_operator_confirmation_cannot_be_piped_or_implied(self):
         for terminal, response, status in [(False, b"APPROVE\n", 2), (True, b"yes\n", 4),
                                            (True, b"", 4), (True, b"APPROVE!\n", 4)]:

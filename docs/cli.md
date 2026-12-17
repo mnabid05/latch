@@ -153,3 +153,10 @@ Export a filtered action log from the monitor, then run
 records and 8 MiB without opening the database. Exit 7 indicates a changed
 rule or verdict. Exit 0 means the current policy agrees with the supplied
 labels. The export is untrusted and replay never grants permission.
+
+## Summarize decisions
+
+Use `python3 -m latch report` to count authenticated journal events by rule
+and outcome. Counts include approvals, cancellations and denials. One
+proposal may produce several events. Unknown categories appear as
+`other` so arbitrary values cannot be exposed as report labels.
