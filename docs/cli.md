@@ -160,3 +160,11 @@ Use `python3 -m latch report` to count authenticated journal events by rule
 and outcome. Counts include approvals, cancellations and denials. One
 proposal may produce several events. Unknown categories appear as
 `other` so arbitrary values cannot be exposed as report labels.
+
+## Install the CLI
+
+In a virtual environment, run `python3 -m pip install .` to install the
+`latch` command. Choose `python3 -m pip install '.[neon]'` for optional
+PostgreSQL support. Running `python3 -m latch` from source remains available
+with the standard library alone. Examples and the browser console live
+in the repository and are independent of the Python installation.

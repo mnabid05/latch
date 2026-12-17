@@ -10,3 +10,6 @@ __pycache__/
 audit.json
 checkpoint.json
 .DS_Store
+build/
+dist/
+*.egg-info/

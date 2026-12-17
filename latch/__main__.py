@@ -285,7 +285,11 @@ def main(argv=None):
         return _FAILURE
 
 
-if __name__ == "__main__":
+def entrypoint():
     if os.name == "posix":
         os.umask(0o077)
-    raise SystemExit(main())
+    return main()
+
+
+if __name__ == "__main__":
+    raise SystemExit(entrypoint())
