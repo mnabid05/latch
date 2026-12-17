@@ -119,3 +119,11 @@ numbers are rejected. The policy validates the proposal's remaining fields.
 
 Stop dispatch on every error. A failed connection or interrupted write can
 leave commit status uncertain. Reconcile the journal before another attempt.
+
+## Withdraw one approval
+
+Use `python3 -m latch revoke examples/review.json --operator local-operator`
+with the exact token supplied through redirected standard input by the
+trusted approval service. Exit 0 means cancellation was committed. Exit 4
+means cancellation could not be confirmed. Never paste a token into an
+argument. The CLI trusts the local operator and does not authenticate IDs.

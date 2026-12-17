@@ -43,6 +43,9 @@ def _parse(argv):
     authorize.add_argument("--token-stdin", action="store_true",
                            help="read one approval token from redirected standard input")
     approve.add_argument("--reviewer", required=True, metavar="ID", help="local reviewer ID")
+    revoke = command("revoke", "cancel a matching grant read from redirected stdin")
+    revoke.add_argument("file", type=Path, metavar="FILE")
+    revoke.add_argument("--operator", required=True, metavar="ID")
     verify = command("verify", "verify the journal and optionally compare a trusted prefix")
     verify.add_argument("--checkpoint", type=Path, metavar="FILE", help="trusted checkpoint JSON")
     command("audit", "emit every verified journal entry as JSON")
@@ -228,6 +231,12 @@ def _run(args):
     gate = Gateway(store, key)
     if args.command == "approve":
         return _approval(gate, proposal, args.reviewer)
+    if args.command == "revoke":
+        if not args.operator.strip() or not args.operator.isprintable() or len(args.operator) > 128:
+            raise _InputError("Provide a printable operator ID of 1 to 128 characters.")
+        result = gate.revoke(proposal, _token(), args.operator)
+        _output(result)
+        return 0 if result["revoked"] else _BLOCK
     result = gate.authorize(proposal, _token() if args.token_stdin else None)
     _output(result)
     return _EXIT[result["outcome"]]

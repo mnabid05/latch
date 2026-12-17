@@ -99,6 +99,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(2, self.cli("verify")[0])
         self.assertFalse(self.db.exists())
 
+    def test_revocation_uses_redirected_token_and_never_returns_it(self):
+        status, token, _ = self.cli("approve", self.file, "--reviewer", "ops",
+                                    terminal=True, data=b"APPROVE\n")
+        self.assertEqual(0, status)
+        args = ("revoke", self.file, "--operator", "duty-manager")
+        self.assertEqual(2, self.cli(*args, terminal=True)[0])
+        code, out, err = self.cli(*args, data=token.encode())
+        self.assertEqual(0, code)
+        self.assertTrue(json.loads(out)["revoked"])
+        self.assertNotIn(token.strip(), out + err)
+        self.assertEqual(4, self.cli(*args, data=token.encode())[0])
+        self.assertEqual(4, self.cli("authorize", self.file, "--token-stdin",
+                                     data=token.encode())[0])
+
     def test_operator_confirmation_cannot_be_piped_or_implied(self):
         for terminal, response, status in [(False, b"APPROVE\n", 2), (True, b"yes\n", 4),
                                            (True, b"", 4), (True, b"APPROVE!\n", 4)]:
