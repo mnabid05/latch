@@ -73,3 +73,29 @@ class BrokerTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 self.run1.submit({**self.msg, "destination":"#team"})
         self.assertFalse(self.run1.outbox)
+
+    def test_handoff_preserves_influence_but_isolates_subsequent_reads(self):
+        self.run1.observe(self.plan)
+        self.run1.submit({**self.msg, "destination": "#team"})
+        child = self.run1.handoff(agent="Digest", session="two", purpose="Summarize")
+        self.assertFalse(child.outbox)
+        child.observe(self.vendor)
+        grandchild = child.handoff(agent="Relay", session="three", purpose="Publish")
+        with self.assertRaises(ValueError):
+            grandchild.handoff(agent="Scout", session="one", purpose="Publish")
+        self.assertEqual(grandchild.submit(self.msg)["rule"], "FLOW-01")
+        self.assertEqual(self.run1.submit(self.msg)["outcome"], "review")
+
+    def test_handoff_cannot_inherit_a_parent_approval(self):
+        self.run1.observe(self.plan)
+        grant = self.gateway.approve(self.run1.review_copy(self.msg), "operator")
+        child = self.run1.handoff(agent="Scout", session="two", purpose="Prepare report")
+        self.assertFalse(child.submit(self.msg, grant)["authorized"])
+        self.assertTrue(self.run1.submit(self.msg, grant)["authorized"])
+
+    def test_handoff_rejects_missing_context_and_reused_sessions(self):
+        with self.assertRaises(ValueError):
+            self.run1.handoff(agent="Draft", session="two", purpose="Draft")
+        self.run1.observe(self.plan)
+        with self.assertRaises(ValueError):
+            self.run1.handoff(agent="Draft", session="one", purpose="Draft")

@@ -137,3 +137,12 @@ can still use the token once.
 - [OWASP transaction authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html)
 - [Python HMAC verification](https://docs.python.org/3/library/hmac.html#hmac.compare_digest)
 - [Python secure random tokens](https://docs.python.org/3/library/secrets.html#generating-tokens)
+
+## Delegating a task
+
+Use `child = run.handoff(agent="Digest", session="run-8", purpose="Draft a summary")`
+before forwarding a summary to a second agent. The child keeps the entire
+source history at that moment. Its outbox starts empty and approvals remain
+bound to the original session. The host assigns a globally unique session
+identifier. The snapshot does not subscribe to future reads. Record any
+subsequent shared material before either agent sees it.

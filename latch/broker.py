@@ -36,6 +36,10 @@ class Run:
     """One isolated, serialized run. Never expose Python objects to the model."""
 
     def __init__(self, gateway: Gateway, *, agent: str, session: str, purpose: str):
+        if any(type(x) is not str or not x.isprintable() or not x.strip() or len(x) > limit
+               for x, limit in ((agent, 128), (session, 128), (purpose, 512))):
+            raise ValueError("Invalid host identity, session or purpose.")
+        self._ancestry = frozenset({session})
         self._gateway = gateway
         self._identity = {"agent": agent, "session": session, "purpose": purpose}
         self._sources: dict[str, Source] = {}
@@ -55,6 +59,22 @@ class Run:
                 raise ValueError("Context exceeds the graph size limit.")
             self._sources[key] = source
             return source.text
+
+    def handoff(self, *, agent: str, session: str, purpose: str) -> "Run":
+        """Fork a fresh context with all input labels and an empty outbox.
+
+        The host must isolate the two runs after this point. Future reads in
+        either process must be recorded separately before exposing their text.
+        """
+        with self._lock:
+            if session in self._ancestry:
+                raise ValueError("A handoff requires a new session.")
+            if not self._sources:
+                raise ValueError("Cannot transfer an unrecorded context.")
+            child = Run(self._gateway, agent=agent, session=session, purpose=purpose)
+            child._sources = self._sources.copy()  # Source values are frozen.
+            child._ancestry = self._ancestry | {session}
+            return child
 
     def _build(self, request: dict) -> dict:
         if type(request) is not dict:
