@@ -99,3 +99,27 @@ class BrokerTests(unittest.TestCase):
         self.run1.observe(self.plan)
         with self.assertRaises(ValueError):
             self.run1.handoff(agent="Draft", session="one", purpose="Draft")
+
+    def test_delegated_route_permissions_can_only_shrink(self):
+        team = frozenset({("chat.post", "#team")})
+        scoped = Run(self.gateway, agent="Scout", session="s", purpose="Report", routes=team)
+        scoped.observe(self.plan)
+        inherited = scoped.handoff(agent="Relay", session="child", purpose="Report")
+        with self.assertRaises(PermissionError):
+            inherited.submit(self.msg)
+        self.assertTrue(inherited.submit({**self.msg, "destination": "#team"})["authorized"])
+        with self.assertRaises(PermissionError):
+            scoped.handoff(agent="Relay", session="admin", purpose="Report",
+                           routes=team | {("chat.post", "#partners")})
+        offline = inherited.handoff(agent="Draft", session="dry", purpose="Draft", routes=frozenset())
+        with self.assertRaises(PermissionError):
+            offline.review_copy({**self.msg, "destination": "#team"})
+
+    def test_route_scope_is_immutable_and_cannot_relax_base_policy(self):
+        with self.assertRaises(ValueError):
+            Run(self.gateway, agent="A", session="B", purpose="C", routes={"chat.post"})
+        scoped = Run(self.gateway, agent="A", session="B", purpose="C",
+                     routes=frozenset({("chat.post", "#partners")}))
+        scoped.observe(self.vendor)
+        scoped.observe(self.plan)
+        self.assertEqual(scoped.submit(self.msg)["outcome"], "block")

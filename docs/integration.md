@@ -146,3 +146,10 @@ source history at that moment. Its outbox starts empty and approvals remain
 bound to the original session. The host assigns a globally unique session
 identifier. The snapshot does not subscribe to future reads. Record any
 subsequent shared material before either agent sees it.
+
+Pass `routes=frozenset({("chat.post", "#team")})` to restrict a run to one
+exact tool and destination. Omitting the argument keeps the parent's scope
+or the base policy for a root run. An empty set disables all submissions.
+A child can narrow permissions. A route violation raises `PermissionError`
+before gateway review or logging. Log host-level rejections separately.
+Matching the route still requires the normal policy and approval checks.

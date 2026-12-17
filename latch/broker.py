@@ -35,7 +35,14 @@ class Delivery:
 class Run:
     """One isolated, serialized run. Never expose Python objects to the model."""
 
-    def __init__(self, gateway: Gateway, *, agent: str, session: str, purpose: str):
+    def __init__(self, gateway: Gateway, *, agent: str, session: str, purpose: str,
+                 routes: frozenset[tuple[str, str]] | None = None):
+        if routes is not None and (type(routes) is not frozenset or any(
+                type(route) is not tuple or len(route) != 2 or
+                any(type(field) is not str or not field for field in route)
+                for route in routes)):
+            raise ValueError("Use a frozen set of (tool, destination) pairs.")
+        self._routes = routes
         if any(type(x) is not str or not x.isprintable() or not x.strip() or len(x) > limit
                for x, limit in ((agent, 128), (session, 128), (purpose, 512))):
             raise ValueError("Invalid host identity, session or purpose.")
@@ -60,7 +67,8 @@ class Run:
             self._sources[key] = source
             return source.text
 
-    def handoff(self, *, agent: str, session: str, purpose: str) -> "Run":
+    def handoff(self, *, agent: str, session: str, purpose: str,
+                routes: frozenset[tuple[str, str]] | None = None) -> "Run":
         """Fork a fresh context with all input labels and an empty outbox.
 
         The host must isolate the two runs after this point. Future reads in
@@ -71,7 +79,10 @@ class Run:
                 raise ValueError("A handoff requires a new session.")
             if not self._sources:
                 raise ValueError("Cannot transfer an unrecorded context.")
-            child = Run(self._gateway, agent=agent, session=session, purpose=purpose)
+            child = Run(self._gateway, agent=agent, session=session, purpose=purpose,
+                        routes=self._routes if routes is None else routes)
+            if self._routes is not None and not child._routes.issubset(self._routes):
+                raise PermissionError("Delegation cannot expand route permissions.")
             child._sources = self._sources.copy()  # Source values are frozen.
             child._ancestry = self._ancestry | {session}
             return child
@@ -83,6 +94,8 @@ class Run:
         if args.keys() != {"tool", "destination", "payload"} or any(
                 type(v) is not str for v in args.values()):
             raise ValueError("Provide only tool, destination and payload as strings.")
+        if self._routes is not None and (args["tool"], args["destination"]) not in self._routes:
+            raise PermissionError("Route outside this run's permissions.")
         if not self._sources:
             raise ValueError("No recorded context. Stop this run.")
         nodes = [s.metadata() for s in self._sources.values()]
