@@ -10,6 +10,7 @@ import secrets
 import sys
 from tempfile import TemporaryDirectory
 
+from .explain import explain
 from .gateway import Gateway
 from .policy import evaluate
 from .store import IntegrityError, Store
@@ -36,6 +37,7 @@ def _parse(argv):
 
     command("demo", "run an isolated demonstration with a temporary journal")
     check = command("check", "preview policy without keys or database access")
+    check.add_argument("--explain", action="store_true", help="include contributing paths")
     authorize = command("authorize", "evaluate and commit an authorization decision")
     approve = command("approve", "review in a terminal and issue a one-use token")
     for sub in (check, authorize, approve):
@@ -230,7 +232,7 @@ def _run(args):
     except ValueError as exc:
         raise _InputError(str(exc)) from None
     if args.command == "check":
-        _output(decision)
+        _output(explain(proposal) if args.explain else decision)
         return _EXIT[decision["verdict"]]
     store, key = _connect()
     gate = Gateway(store, key)

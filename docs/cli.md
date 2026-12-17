@@ -138,3 +138,10 @@ Advance the protected file from a verified head through a trusted process.
 Never write the next checkpoint directly over the file being read. Install
 it atomically after verification. Later unanchored events can still be lost.
 The temporary demo and read-only proposal checks ignore this setting.
+
+## Explain a decision
+
+Run `python3 -m latch check examples/block.json --explain`. Each source
+shows a shortest path to the final draft. The untrusted flag and the
+highest sensitivity can come from separate branches. The explanation
+omits raw text, recipients and labels. Use non-sensitive source IDs.
