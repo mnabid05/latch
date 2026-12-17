@@ -37,6 +37,7 @@ class CliTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop("LATCH_DATABASE_URL", None)
+        os.environ.pop("LATCH_CHECKPOINT", None)
 
     def cli(self, *args, data=b"", terminal=False, confirm=None):
         stdin = io.TextIOWrapper(io.BytesIO(data), encoding="utf-8")
@@ -112,6 +113,19 @@ class CliTests(unittest.TestCase):
         self.assertEqual(4, self.cli(*args, data=token.encode())[0])
         self.assertEqual(4, self.cli("authorize", self.file, "--token-stdin",
                                      data=token.encode())[0])
+
+    def test_pinned_cli_rejects_rolled_back_history(self):
+        self.assertEqual(3, self.cli("authorize", self.file)[0])
+        self.saved.write_text(self.cli("checkpoint")[1])
+        os.environ["LATCH_CHECKPOINT"] = str(self.saved)
+        self.assertEqual(0, self.cli("verify")[0])
+        with sqlite3.connect(self.db) as db:
+            db.execute("DELETE FROM latch_audit_v1")
+        db.close()
+        for cmd in ("authorize", "audit", "checkpoint", "verify"):
+            args = [self.file] if cmd == "authorize" else []
+            self.assertEqual(5, self.cli(cmd, *args)[0])
+        self.assertEqual(3, self.cli("check", self.file)[0])
 
     def test_operator_confirmation_cannot_be_piped_or_implied(self):
         for terminal, response, status in [(False, b"APPROVE\n", 2), (True, b"yes\n", 4),
@@ -205,7 +219,7 @@ class CliTests(unittest.TestCase):
         os.environ["LATCH_DATABASE_URL"] = url
         with patch("latch.__main__.Store", side_effect=RuntimeError(url)) as connect:
             code, out, err = self.cli("verify")
-            connect.assert_called_once_with(url, bytes.fromhex(os.environ["LATCH_KEY_HEX"]))
+            connect.assert_called_once_with(url, bytes.fromhex(os.environ["LATCH_KEY_HEX"]), checkpoint=None)
         self.assertEqual((6, ""), (code, out))
         self.assertNotIn("example-secret", err)
 

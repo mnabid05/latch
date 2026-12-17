@@ -127,3 +127,14 @@ with the exact token supplied through redirected standard input by the
 trusted approval service. Exit 0 means cancellation was committed. Exit 4
 means cancellation could not be confirmed. Never paste a token into an
 argument. The CLI trusts the local operator and does not authenticate IDs.
+
+## Require a trusted history before writing
+
+Set `LATCH_CHECKPOINT` to an independently protected checkpoint file from
+a nonempty verified journal. Persistent commands load it on startup.
+Every append verifies the required prefix inside its transaction. If the
+history is shorter or diverges at the pinned sequence, authorization stops.
+Advance the protected file from a verified head through a trusted process.
+Never write the next checkpoint directly over the file being read. Install
+it atomically after verification. Later unanchored events can still be lost.
+The temporary demo and read-only proposal checks ignore this setting.

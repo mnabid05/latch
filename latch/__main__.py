@@ -102,7 +102,12 @@ def _connect():
         location = os.environ.get("LATCH_DB", "latch.sqlite3")
         if not location.strip() or "://" in location or location == ":memory:":
             raise _InputError("LATCH_DB must be a persistent SQLite file path.")
-    return Store(location, key), key
+    pinned = None
+    if "LATCH_CHECKPOINT" in os.environ:
+        pinned = _checkpoint(Path(os.environ["LATCH_CHECKPOINT"]))
+        if pinned["seq"] == 0:
+            raise _InputError("A pinned checkpoint must refer to a nonempty history.")
+    return Store(location, key, checkpoint=pinned), key
 
 
 def _token():
