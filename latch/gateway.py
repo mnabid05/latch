@@ -18,7 +18,7 @@ _TOKEN = re.compile(
 )
 _SECOND = 1_000_000_000
 _MAX_TTL = 300
-_REJECTED = "Approval is invalid, expired, or already used."
+_REJECTED = "Approval is invalid, expired, revoked, or already used."
 
 
 def _mac(key: bytes, data: str) -> str:
@@ -105,6 +105,24 @@ class Gateway:
         if not int(start) <= time.time_ns() < int(end):
             return None
         return nonce, tag, (int(start), int(end))
+
+    def revoke(self, proposal: dict, token: str, operator: str) -> dict:
+        """Consume an outstanding exact-action grant without authorizing a tool."""
+        if (type(operator) is not str or not 1 <= len(operator) <= 128
+                or not operator.isprintable() or not operator.strip()):
+            raise ValueError("A valid authenticated operator identifier is required.")
+        snapshot, decision = self._inspect(proposal)
+        grant = self._verify(token, decision["fingerprint"]) if decision["verdict"] == "review" else None
+        if grant is None:
+            return {"revoked": False, "authorized": False}
+        nonce, _, window = grant
+        actor = self._alias("reviewer", operator)
+        try:
+            seq = self._record(snapshot, decision, "block",
+                               f"Operator {actor} revoked a one-use approval.", nonce, window)
+        except (ReplayError, ApprovalTimeout):
+            return {"revoked": False, "authorized": False}
+        return {"revoked": True, "authorized": False, "seq": seq}
 
     def authorize(self, proposal: dict, token: str | None = None) -> dict:
         """Re-evaluate, then commit the decision before returning permission.

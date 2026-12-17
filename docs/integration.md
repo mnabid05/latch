@@ -118,8 +118,7 @@ can still use the token once.
   the write transaction and after commit. If the deadline passes during
   commit, the grant is spent. A final denial follows the recorded allow
   and the caller receives no permission. Never dispatch from audit rows.
-  Recheck any required deadline at the tool itself. The gateway does not
-  revoke individual outstanding grants.
+  Recheck any required deadline at the tool itself. Use the authenticated operator channel to revoke outstanding grants.
 - The journal stores identifiers, timestamps, policy and decision metadata,
   a keyed fingerprint and a pseudonymous reviewer tag on approvals. Provide
   opaque agent and session IDs. Values composed only of ASCII letters,
@@ -153,3 +152,11 @@ or the base policy for a root run. An empty set disables all submissions.
 A child can narrow permissions. A route violation raises `PermissionError`
 before gateway review or logging. Log host-level rejections separately.
 Matching the route still requires the normal policy and approval checks.
+
+## Cancellation
+
+Call `gateway.revoke(snapshot, token, authenticated_operator_id)` through
+a trusted control channel. A successful cancellation records a block and
+atomically spends the token. A false result can mean an invalid, expired,
+already used or previously cancelled grant. Revocation cannot undo a
+completed authorization or invalidate other grants for the same proposal.
