@@ -1,8 +1,20 @@
 """Offline comparison of console exports with current policy decisions."""
 
+from datetime import datetime
 import re
 
 from .policy import evaluate, POLICY_VERSION
+
+
+def _timestamp(value):
+    if type(value) is not str or not re.fullmatch(
+            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z", value, re.ASCII):
+        return False
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def replay(records: list) -> dict:
@@ -12,11 +24,14 @@ def replay(records: list) -> dict:
     counts = dict(allow=0, review=0, block=0)
     for index, record in enumerate(records, 1):
         if (type(record) is not dict or set(record) != {"time", "proposal", "rule", "verdict"}
-                or type(record["time"]) is not str or type(record["rule"]) is not str
+                or not _timestamp(record["time"]) or type(record["rule"]) is not str
                 or not re.fullmatch(r"[A-Z]{2,12}-[0-9]{2}", record["rule"])
                 or type(record["verdict"]) is not str or record["verdict"] not in counts):
             raise ValueError(f"Invalid exported action at row {index}.")
-        result = evaluate(record["proposal"])
+        try:
+            result = evaluate(record["proposal"])
+        except ValueError:
+            raise ValueError(f"Invalid proposal at row {index}.") from None
         counts[result["verdict"]] += 1
         if (record["rule"], record["verdict"]) != (result["rule"], result["verdict"]):
             changes.append({"row": index, "previous": [record["rule"], record["verdict"]],

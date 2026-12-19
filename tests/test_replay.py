@@ -37,3 +37,10 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(main(["replay", str(f)]), 0)
             f.write_text(json.dumps([{**self.row, "rule": "OLD-01"}]))
             self.assertEqual(main(["replay", str(f)]), 7)
+
+    def test_replay_reports_bad_row_without_echoing_content(self):
+        for timestamp in ("2026-02-30T01:01:01Z", "2026-02-01", None, "confidential"):
+            with self.assertRaisesRegex(ValueError, "row 2"):
+                replay([self.row, {**self.row, "time": timestamp}])
+        with self.assertRaisesRegex(ValueError, "proposal at row 1"):
+            replay([{**self.row, "proposal": {}}])
