@@ -99,3 +99,38 @@ class FamilyTests(unittest.TestCase):
                     op()
         self.assertEqual(len(child.outbox), 1)
         self.assertEqual(len(self.db.read()), 1)
+
+    def test_siblings_racing_for_final_capacity_cannot_overspend(self):
+        from threading import Barrier
+
+        root = self.start(limits=Limits(max_deliveries=2, max_bytes=16))
+        actors = [self.child(root, str(i)) for i in range(8)]
+        start = Barrier(len(actors), timeout=10)
+
+        def attempt(child):
+            start.wait()
+            try:
+                return child.submit(self.message)["authorized"]
+            except PermissionError:
+                return False
+
+        with ThreadPoolExecutor(len(actors)) as pool:
+            self.assertEqual(sum(pool.map(attempt, actors)), 2)
+        self.assertEqual(sum(len(c.outbox) for c in actors), 2)
+        self.assertEqual(root.usage()["bytes_reserved"], 16)
+        self.assertEqual(len(self.db.read()), 2)
+
+    def test_duplicate_session_race_has_one_winner(self):
+        root = self.start()
+        actors = [self.child(root, str(i)) for i in range(8)]
+
+        def attempt(actor):
+            try:
+                self.child(actor, "same")
+                return True
+            except ValueError:
+                return False
+
+        with ThreadPoolExecutor(len(actors)) as pool:
+            self.assertEqual(sum(pool.map(attempt, actors)), 1)
+        self.assertEqual(root.usage()["sessions"], 10)
