@@ -9,6 +9,7 @@ import secrets
 import sys
 from tempfile import TemporaryDirectory
 
+from . import __version__
 from .documents import decode, DocumentError, MAX_BYTES
 from .explain import explain
 from .gateway import Gateway
@@ -30,6 +31,8 @@ def _parse(argv):
         prog="python3 -m latch", allow_abbrev=False,
         description="Evaluate agent actions locally. No tool is executed.",
     )
+    parser.add_argument("--version", action="version",
+                        version=f"Latch {__version__} (policy {POLICY_VERSION})")
     commands = parser.add_subparsers(dest="command", required=True)
 
     def command(name, description):

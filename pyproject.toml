@@ -4,11 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "latch-agent-firewall"
-version = "0.2.0"
+version = "0.3.0"
 description = "Offline tool authorization and provenance checks for agent workflows"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/mnabid05/latch"
+Documentation = "https://github.com/mnabid05/latch/blob/main/docs/cli.md"
+Security = "https://github.com/mnabid05/latch/blob/main/SECURITY.md"
 
 [project.optional-dependencies]
 neon = ["psycopg[binary]>=3.3,<3.4"]
