@@ -32,3 +32,15 @@ class JournalTests(unittest.TestCase):
         finally:
             os.chdir(old)
         self.assertEqual(len(self.store.read()), 1)
+
+    def test_after_insert_changes_cancel_authorization(self):
+        for sql in ("DELETE FROM latch_audit_v1", "UPDATE latch_audit_v1 SET body = '{}'"):
+            with self.store._transaction(write=True) as db:
+                db.execute("CREATE TRIGGER change AFTER INSERT ON latch_audit_v1 "
+                           f"BEGIN {sql}; END")
+            with self.assertRaises(IntegrityError):
+                self.store.append({"id": 123}, nonce="once")
+            self.assertEqual(self.store.read(), [])
+            with self.store._transaction(write=True) as db:
+                db.execute("DROP TRIGGER change")
+        self.assertEqual(self.store.append({}, nonce="once")["seq"], 1)

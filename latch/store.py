@@ -191,6 +191,12 @@ class Store:
             )
             if insert.rowcount != 1:
                 raise IntegrityError("Journal did not accept exactly one event.")
+            written = db.execute(
+                f"SELECT seq, body, previous, digest, nonce_digest FROM {self._table} "
+                "ORDER BY seq DESC LIMIT 1"
+            ).fetchone()
+            if written != (seq, body, previous, digest, spent):
+                raise IntegrityError("Journal did not retain the expected record.")
             # Recheck inside the transaction after any connection, lock, chain
             # verification and INSERT delays. An invalid grant rolls back.
             if valid_ns is not None and not valid_ns[0] <= time.time_ns() < valid_ns[1]:
