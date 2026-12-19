@@ -166,12 +166,23 @@ class Store:
                valid_ns: tuple[int, int] | None = None) -> dict:
         if not isinstance(event, dict):
             raise ValueError("Event must be a JSON object.")
-        body = _encode(event)
-        snapshot = json.loads(body)
+        try:
+            body = _encode(event)
+            if len(body) > 65536:
+                raise ValueError("Oversized event")
+            snapshot = json.loads(body)
+        except (TypeError, RecursionError, ValueError):
+            raise ValueError("Expected a JSON event within 64 KiB encoded.") from None
         if snapshot != event:
             raise ValueError("Use JSON types and string keys only.")
-        if nonce is not None and (not isinstance(nonce, str) or not nonce):
+        if nonce is not None and (type(nonce) is not str or not 1 <= len(nonce) <= 256):
             raise ValueError("A redemption nonce must be a nonempty string.")
+        if valid_ns is not None and (
+            type(valid_ns) is not tuple or len(valid_ns) != 2
+            or any(type(n) is not int for n in valid_ns)
+            or not 0 <= valid_ns[0] < valid_ns[1]
+        ):
+            raise ValueError("Expected an increasing nanosecond interval.")
         spent = hashlib.sha256(nonce.encode("utf-8")).hexdigest() if nonce else None
         seq, previous = 0, _GENESIS
         replay = False

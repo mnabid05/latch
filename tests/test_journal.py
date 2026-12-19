@@ -44,3 +44,12 @@ class JournalTests(unittest.TestCase):
             with self.store._transaction(write=True) as db:
                 db.execute("DROP TRIGGER change")
         self.assertEqual(self.store.append({}, nonce="once")["seq"], 1)
+
+    def test_bad_writes_never_spend_grants(self):
+        for event in ({"large": "x"*65536}, {"bad": object()}):
+            with self.assertRaises(ValueError):
+                self.store.append(event, nonce="once")
+        for invalid in ((True, 2), (1, 0), (1,), (0, float("inf"))):
+            with self.assertRaises(ValueError):
+                self.store.append({}, nonce="once", valid_ns=invalid)
+        self.assertEqual(self.store.append({}, nonce="once")["seq"], 1)
