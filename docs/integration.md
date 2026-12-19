@@ -160,3 +160,34 @@ a trusted control channel. A successful cancellation records a block and
 atomically spends the token. A false result can mean an invalid, expired,
 already used or previously cancelled grant. Revocation cannot undo a
 completed authorization or invalidate other grants for the same proposal.
+
+## Limits across a run family
+
+See [the executable example](../reference_run.py) for two sibling agents
+sharing one delivery. Pass a `Limits` instance to the root `Run`. A child
+inherits the same ledger and cannot request its own limit values.
+
+| Setting | Accounting |
+| --- | --- |
+| `max_depth` | Root depth is zero. Set zero to forbid handoffs. |
+| `max_sessions` | Includes the root and every successfully created descendant. |
+| `max_deliveries` | Includes approved and automatically allowed mock deliveries. |
+| `max_bytes` | Counts the UTF-8 bytes of their payloads across all branches. |
+
+Each omitted cap is unlimited. Use `run.usage()` to read reservations. The
+host reserves capacity before committing an authorization. A denial or a
+review request releases the reservation. An exception during authorization
+keeps it charged because the transaction may already have committed.
+An exhausted budget raises `PermissionError` before spending a token or
+adding a journal entry. Record such host decisions in a separate trusted log.
+
+A host calling `stop_family()` on any member waits for in-flight submissions
+and disables new observations, previews, submissions and handoffs across
+the family. Earlier outbox entries remain. Outstanding grants still need
+separate revocation if another gateway could accept them.
+
+The shared registry rejects duplicate session IDs within a family. It lives
+in memory and resets on restart. The host still owns global session uniqueness,
+cross-process quotas and isolation. Route all calls through the same broker.
+Direct gateway calls do not consult these limits. Family members serialize
+during authorization, including database waits.
