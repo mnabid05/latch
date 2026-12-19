@@ -86,3 +86,15 @@ class JournalTests(unittest.TestCase):
             self.store.append({"outcome": status, "verdict": "review"})
         self.assertEqual(self.store.report()["verdict_outcomes"],
                          {"review/allow": 1, "review/approved": 1, "review/block": 1})
+
+    def test_window_still_verifies_unseen_records(self):
+        for _ in range(4):
+            self.store.append({})
+        self.assertEqual(self.store.read(after=1, limit=2), self.store.read()[1:3])
+        for limit in (-1, True, 5001):
+            with self.assertRaises(ValueError):
+                self.store.read(limit=limit)
+        with self.store._transaction(write=True) as db:
+            db.execute("DELETE FROM latch_audit_v1 WHERE seq = 3")
+        with self.assertRaises(IntegrityError):
+            self.store.read(limit=1)

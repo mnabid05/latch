@@ -221,12 +221,16 @@ class Store:
                 raise ApprovalTimeout("Grant expired during authorization.")
         return {"seq": seq, "event": snapshot, "previous": previous, "digest": digest}
 
-    def read(self) -> list[dict]:
-        """Return a verified snapshot, raising IntegrityError on corruption."""
+    def read(self, *, after: int = 0, limit: int | None = None) -> list[dict]:
+        """Verify every record, retaining only the requested range."""
+        if (type(after) is not int or after < 0 or
+                (limit is not None and (type(limit) is not int or not 1 <= limit <= 5000))):
+            raise ValueError("Invalid journal window.")
         with self._transaction() as db:
             return [
                 {"seq": seq, "event": json.loads(body), "previous": link, "digest": digest}
                 for seq, body, link, digest, _ in self._verified_rows(db)
+                if seq > after and (limit is None or seq <= after + limit)
             ]
 
     def report(self) -> dict:
