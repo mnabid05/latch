@@ -14,7 +14,7 @@ from .explain import explain
 from .gateway import Gateway
 from .policy import evaluate, POLICY_VERSION, RULES
 from .replay import replay
-from .suite import run_suite
+from .suite import junit, run_suite
 from .store import IntegrityError, Store, validate_checkpoint
 
 _BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
@@ -37,6 +37,7 @@ def _parse(argv):
 
     suite = command("suite", "validate a set of offline policy expectations")
     suite.add_argument("file", type=Path, metavar="FILE")
+    suite.add_argument("--format", choices=("json", "junit"), default="json")
     suite.add_argument("--require-all", action="store_true", help="require a match for every rule")
     command("rules", "list the ordered rule catalog as JSON")
     command("demo", "run an isolated demonstration with a temporary journal")
@@ -217,7 +218,10 @@ def _run(args):
             result = run_suite(document)
         except ValueError as exc:
             raise _InputError(str(exc)) from None
-        _output(result)
+        if args.format == "junit":
+            print(junit(result, require_all=args.require_all))
+        else:
+            _output(result)
         return 7 if result["failed"] or (args.require_all and result["missing"]) else 0
     if args.command == "rules":
         _output({"policy_version": POLICY_VERSION, "rules": RULES})

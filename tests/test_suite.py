@@ -61,3 +61,16 @@ class SuiteTests(unittest.TestCase):
             self.assertEqual(main(args), 7)
             path.write_text("{}")
             self.assertEqual(main(args), 2)
+
+    def test_junit_reports_gaps_and_mismatches_as_independent_failures(self):
+        from xml.etree import ElementTree
+        from latch.suite import junit
+
+        doc = fixture()
+        doc["cases"][0]["expect"]["verdict"] = "allow"
+        report = junit(run_suite(doc), require_all=True)
+        root = ElementTree.fromstring(report)
+        self.assertEqual(root.get("tests"), "2")
+        self.assertEqual(root.get("failures"), "2")
+        self.assertEqual(len(root.findall("testcase/failure")), 2)
+        self.assertNotIn(example()["payload"], report)

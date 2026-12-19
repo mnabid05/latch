@@ -1,6 +1,7 @@
 """Versioned, offline policy expectations for trusted CI fixtures."""
 
 import re
+from xml.etree import ElementTree as ET
 
 from .policy import evaluate, POLICY_VERSION, RULES
 
@@ -38,3 +39,23 @@ def run_suite(document: dict) -> dict:
     return {"policy_version": POLICY_VERSION, "cases": results,
             "covered": sorted(covered), "missing": missing,
             "failed": sum(not r["passed"] for r in results)}
+
+
+def junit(result: dict, *, require_all=False) -> str:
+    """Emit a CI-readable report with a separate test for required coverage."""
+    gap = bool(require_all and result["missing"])
+    root = ET.Element("testsuite", name="Latch",
+                      tests=str(len(result["cases"]) + int(require_all)),
+                      failures=str(result["failed"] + int(gap)))
+    for item in result["cases"]:
+        case = ET.SubElement(root, "testcase", name=item["id"], classname="latch.policy")
+        if not item["passed"]:
+            before, after = item["expected"], item["actual"]
+            ET.SubElement(case, "failure", message=(
+                f"Expected {before['rule']} {before['verdict']}, "
+                f"received {after['rule']} {after['verdict']}"))
+    if require_all:
+        case = ET.SubElement(root, "testcase", name="all-rules", classname="latch.coverage")
+        if gap:
+            ET.SubElement(case, "failure", message="Missing " + ", ".join(result["missing"]))
+    return ET.tostring(root, encoding="unicode")
