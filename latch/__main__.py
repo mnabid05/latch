@@ -52,7 +52,9 @@ def _parse(argv):
     verify = command("verify", "verify the journal and optionally compare a trusted prefix")
     verify.add_argument("--checkpoint", type=Path, metavar="FILE", help="trusted checkpoint JSON")
     command("report", "count verified events by policy rule and outcome")
-    command("audit", "emit every verified journal entry as JSON")
+    audit = command("audit", "emit verified journal entries as JSON")
+    audit.add_argument("--after", type=int, default=0, help="skip through this sequence")
+    audit.add_argument("--limit", type=int, help="maximum returned entries (1 to 5000)")
     command("checkpoint", "emit the verified journal head as JSON")
     return parser.parse_args(argv)
 
@@ -161,12 +163,15 @@ def _checkpoint(path):
 
 def _journal(args):
     saved = _checkpoint(args.checkpoint) if getattr(args, "checkpoint", None) else None
+    if args.command == "audit" and (args.after < 0 or
+            (args.limit is not None and not 1 <= args.limit <= 5000)):
+        raise _InputError("Use a nonnegative cursor and a limit from 1 to 5000.")
     store, _ = _connect(inspect=True)
     if args.command == "report":
         _output(store.report())
         return 0
     if args.command == "audit":
-        _output(store.read())
+        _output(store.read(after=args.after, limit=args.limit))
         return 0
     checkpoint = store.head(saved)
     _output({"verified": True, **checkpoint} if args.command == "verify" else checkpoint)

@@ -135,6 +135,14 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.cli("verify")[:2], (6, ""))
         self.assertEqual(self.db.stat().st_size, 0)
 
+    def test_audit_cursor_is_exclusive(self):
+        self.assertEqual(self.cli("audit", "--limit", "0")[0], 2)
+        self.assertEqual(self.cli("audit", "--after", "-1")[0], 2)
+        for _ in range(3):
+            self.cli("authorize", self.file)
+        page = json.loads(self.cli("audit", "--after", "1", "--limit", "1")[1])
+        self.assertEqual([r["seq"] for r in page], [2])
+
     def test_aggregate_report_excludes_identifiers(self):
         self.cli("authorize", self.file)
         code, out, _ = self.cli("report")
