@@ -123,7 +123,7 @@ can still use the token once.
   a keyed fingerprint and a pseudonymous reviewer tag on approvals. Provide
   opaque agent and session IDs. Values composed only of ASCII letters,
   digits, dots, underscores, colons and hyphens are recorded as supplied.
-  Other names are aliased. Unknown tools appear as `unknown`. Keep secrets
+  Other names are aliased. Pass `private_ids=True` to `Gateway` to alias every agent and session. Unknown tools appear as `unknown`. Keep secrets
   out of all identifiers and protect the journal as sensitive metadata.
 - An accepted nonce and its decision share a transaction. Competing requests
   can produce only one successful redemption on an intact journal. A database

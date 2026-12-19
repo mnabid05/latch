@@ -45,7 +45,8 @@ the terminal display. Treat text inside the JSON as untrusted data. Type
 confirmation has no noninteractive override. Both standard input and standard
 error of the approval command must be terminals.
 
-The approval command writes only the 120-second bearer token to standard
+Use `--ttl 30` to grant 30 seconds. The default is 120 seconds and the range
+is 1 to 300 whole seconds. The approval command writes only the bearer token to standard
 output. Its review screen goes to standard error. Keep the token out of
 arguments, terminal history, application logs and the agent context.
 `--token-stdin` accepts a single token through redirected input up to 256
@@ -77,7 +78,7 @@ python3 -m latch verify --checkpoint "$anchor"
   This display export omits nonce digests. Verification reads the database.
 - `verify` authenticates the current chain and emits `verified`, `seq` and
   `digest`. An empty journal has sequence 0 and a digest of 64 zeroes.
-  Opening a fresh database creates the schema. An empty chain alone gives
+  Inspection requires an existing database and schema. A missing journal fails with exit 6. An empty chain alone gives
   no evidence that any previous events survived.
 - `checkpoint` emits the current verified head as a JSON object with exactly
   `seq` and `digest`. Preserve a recent nonempty checkpoint in independently
@@ -93,7 +94,8 @@ python3 -m latch verify --checkpoint "$anchor"
 
 | Setting | Meaning |
 | --- | --- |
-| `LATCH_KEY_HEX` | Required for every command except `demo`, `check` and `replay`. Supply 32 random bytes as exactly 64 hex digits. |
+| `LATCH_KEY_HEX` | Required for every command except `demo`, `check`, `rules`, `suite` and `replay`. Supply 32 random bytes as exactly 64 hex digits. |
+| `LATCH_PRIVATE_IDS` | Set to `1` to alias all new agent and session IDs. The default is `0`. |
 | `LATCH_DB` | Local SQLite file. Defaults to `latch.sqlite3` in the working directory. |
 | `LATCH_DATABASE_URL` | Optional PostgreSQL connection string. Unset `LATCH_DB` before using it. |
 
@@ -116,7 +118,7 @@ numbers are rejected. The policy validates the proposal's remaining fields.
 | 4 | Blocked action, rejected grant, cancelled review or action ineligible for approval |
 | 5 | Journal authentication, checkpoint comparison or demo verification failed |
 | 6 | Operation failed, including storage and driver errors |
-| 7 | Replay detected a changed rule or verdict |
+| 7 | Replay or suite gate failed |
 | 130 | Interrupted by the operator |
 
 Stop dispatch on every error. A failed connection or interrupted write can
@@ -162,6 +164,43 @@ Use `python3 -m latch report` to count authenticated journal events by rule
 and outcome. Counts include approvals, cancellations and denials. One
 proposal may produce several events. Unknown categories appear as
 `other` so arbitrary values cannot be exposed as report labels.
+
+## Inspect a range
+
+Run `python3 -m latch audit --after 100 --limit 25` to return entries
+101 through 125, if present. The limit accepts 1 to 5,000. Latch verifies
+the full chain before returning any page. Keep the last sequence as the
+next cursor. A page may come from a newer snapshot than the previous one.
+The browser expects an export that starts at sequence 1.
+
+`report` groups transitions in `verdict_outcomes`. For example,
+`review/approved` counts grants issued while `review/allow` counts accepted
+redemptions. A later expiry can still prevent dispatch. Use `LATCH_PRIVATE_IDS=1`
+for consistent per-field aliases in new journal entries. Stable aliases
+remain linkable. This setting leaves earlier entries and proposal files intact.
+
+## Test policy changes in CI
+
+```sh
+python3 -m latch rules
+python3 -m latch check - --explain < examples/allow.json
+python3 -m latch suite examples/suite.json --require-all
+python3 -m latch suite examples/suite.json --format junit > results.xml
+```
+
+A [suite](../examples/suite.json) contains `version` 1 and 1 to 1,000 cases
+in at most 8 MiB. Each case has a unique public `id`, a `proposal` and
+an `expect` object with a rule and verdict. Results include case IDs and
+expected and actual decisions. They omit proposal bodies. Keep case IDs
+free of confidential data. Malformed cases exit 2. Mismatches exit 7.
+`--require-all` also exits 7 if any rule has no passing case.
+
+Use **Suite JSON** to collect distinct simulator examples from the filtered
+log. Review each expectation independently before committing it. A generated
+expectation can preserve an existing mistake. For replay, timestamps must
+be UTC ISO strings ending in `Z`. Use `--fail-on relaxation` to return 7
+only for less restrictive outcomes. A change from block to review counts as
+a relaxation. Rule changes remain visible in the report.
 
 ## Install the CLI
 
