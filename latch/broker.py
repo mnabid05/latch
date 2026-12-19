@@ -38,9 +38,10 @@ class Limits:
 
     max_depth: int | None = None
     max_sessions: int | None = None
+    max_deliveries: int | None = None
 
     def __post_init__(self):
-        for value in (self.max_depth, self.max_sessions):
+        for value in (self.max_depth, self.max_sessions, self.max_deliveries):
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError("Limits must be nonnegative integers or None.")
         if self.max_sessions == 0:
@@ -58,6 +59,16 @@ class _Family:
         self.limits = limits
         self.lock = Lock()
         self.sessions = {session}
+        self.deliveries = 0
+
+    def reserve(self):
+        cap = self.limits.max_deliveries
+        if cap is not None and self.deliveries >= cap:
+            raise PermissionError("Delivery budget exhausted.")
+        self.deliveries += 1
+
+    def refund(self):
+        self.deliveries -= 1
 
 
 class Run:
@@ -151,12 +162,18 @@ class Run:
 
     def submit(self, request: dict, token: str | None = None) -> dict:
         """Rebuild from current context and capture only authorized mock deliveries."""
-        with self._lock:
+        with self._lock, self._family.lock:
             proposal = self._build(request)
+            self._gateway.check(proposal)
+            # Reserve before the journal write. Unknown commit status must
+            # leave the slot charged. Only explicit denials release it.
+            self._family.reserve()
             result = self._gateway.authorize(proposal, token)
             if result["authorized"] is True:
                 self._outbox.append(Delivery(proposal["tool"], proposal["destination"],
                                              proposal["payload"], result["seq"]))
+            else:
+                self._family.refund()
             return result
 
     @property

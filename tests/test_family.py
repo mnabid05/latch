@@ -48,3 +48,21 @@ class FamilyTests(unittest.TestCase):
         for kwargs in ({"max_depth": True}, {"max_sessions": 0}, {"max_depth": -1}):
             with self.assertRaises(ValueError):
                 Limits(**kwargs)
+
+    def test_denials_refund_and_successes_consume_shared_budget(self):
+        root = self.start(limits=Limits(max_deliveries=1))
+        other = self.child(root)
+        root.submit({**self.message, "destination": "#unknown"})
+        self.assertTrue(other.submit(self.message)["authorized"])
+        with self.assertRaises(PermissionError):
+            root.submit(self.message)
+        self.assertEqual(len(self.db.read()), 2)
+
+    def test_uncertain_commit_cannot_release_a_reserved_slot(self):
+        root = self.start(limits=Limits(max_deliveries=1))
+        with patch.object(self.gate, "authorize", side_effect=OSError):
+            with self.assertRaises(OSError):
+                root.submit(self.message)
+        with self.assertRaises(PermissionError):
+            root.submit(self.message)
+        self.assertFalse(root.outbox)
