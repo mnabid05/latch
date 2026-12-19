@@ -85,6 +85,8 @@ function traffic(){
     return rows;
 }
 const data=traffic();
+const firstScenario=data[0];
+const maxActions=5000;
 const state={page:'monitor', chart:'flow', hours:24, b:-1,t:-1,v:'',q:'',offset:0};
 const groups=[['monitor','activity','Monitor'],['policies','shield','Policies'],['audit','log','Audit log']];
 let journal=D.journal, imported=false, draft, timer;
@@ -343,7 +345,7 @@ function simulator(a){
 function help(){
     show('How Latch works',`<h3>Start with Scout</h3><p>Open Scout’s blocked email to partner@orbit.test. Its briefing combined a vendor webpage with an internal launch plan. Both sources still count after summarization.</p>
     <h3>Try a different route</h3><p>Choose <b>Simulate variant</b> and switch to <code>chat.post</code> in <code>#team</code>. The draft now needs human review. Rebuild with only the launch plan selected and the internal post becomes allowed.</p>
-    <h3>Explore the monitor</h3><p>Select a node to filter the log. Band width represents call volume between adjacent columns. The activity is synthetic. New simulations last until you reload the file.</p>
+    <h3>Explore the monitor</h3><p>Select a node to filter the log. Band width represents call volume between adjacent columns. The activity is synthetic. The newest 5,000 actions stay here until you reload the file.</p>
     <h3>Keep a regression suite</h3><p>Filter the action log and select <b>Suite JSON</b>. This saves one example per agent, route and input set. Review its expectations, then run <code>python3 -m latch suite latch-suite.json</code>.</p>
     <h3>Use the Python gateway</h3><p>Save a proposal as JSON, then run <code>python3 -m latch check proposal.json</code> in the project folder. The console uses precomputed results for the choices shown. Only the Python gateway records authenticated decisions and issues one-use approvals.</p>
     <p>Source labels must come from a trusted broker. Latch does not read payload text to detect secrets or malicious instructions.</p>`,
@@ -353,13 +355,16 @@ function reset(){Object.assign(state,{q:'',b:-1,t:-1,v:'',offset:0});}
 function run(){
     now=Date.now();
     const a=classify({...draft,time:now});
-    data.unshift(a);reset();drawer.close();
+    data.unshift(a);
+    const dropped=data.length>maxActions;
+    if(dropped)data.pop();
+    reset();drawer.close();
     if(state.page!=='monitor')location.hash='monitor';
     else {monitor();window.scrollTo(0,0);}
-    notify(`${D.agents[a.b]} · ${tools[a.t]} · ${labels[a.v]} by ${a.rule}. Added to the action log.`);
+    notify(`${D.agents[a.b]} · ${tools[a.t]} · ${labels[a.v]} by ${a.rule}. Added to the action log.${dropped?" Oldest action removed.":""}`);
 }
 const commands={
-    close:()=>drawer.close(), filters, new:()=>simulator(data.find(a=>a.id===930)), variant:()=>simulator(draft), run,
+    close:()=>drawer.close(), filters, new:()=>simulator(firstScenario), variant:()=>simulator(draft), run,
     proposal:()=>save('proposal.json',toProposal(draft)),
     suite:()=>{
         const unique=new Map();
@@ -372,7 +377,15 @@ const commands={
         save('latch-suite.json',{version:1,cases:[...unique.values()]});
         notify(`Saved ${unique.size} distinct cases. Review expected decisions before using them in CI.`);
     },
-    export:()=>save('latch-actions.json',filtered().map(a=>({time:new Date(a.time).toISOString(),proposal:toProposal(a),rule:a.rule,verdict:a.v}))),
+    export:()=>{
+        const actions=filtered().map(a=>({time:new Date(a.time).toISOString(),
+            proposal:toProposal(a),rule:a.rule,verdict:a.v}));
+        if(new Blob([JSON.stringify(actions,null,2)+'\n']).size>8*1024*1024){
+            notify('Select fewer actions. Replay files must fit within 8 MiB.');
+            return;
+        }
+        save('latch-actions.json',actions);
+    },
     import:()=>$('upload').click(),sample:()=>{journal=D.journal;imported=false;audit();},
     clear:()=>{reset();$('query').value='';table();},
     reset:()=>{$('ag').value=$('tool').value=$('ver').value='-1';},
