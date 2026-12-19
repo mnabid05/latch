@@ -222,6 +222,18 @@ class Store:
                 for seq, body, link, digest, _ in self._verified_rows(db)
             ]
 
+    def head(self, checkpoint: dict | None = None) -> dict:
+        """Authenticate the entire journal without retaining the event bodies."""
+        seq, digest = 0, _GENESIS
+        matched = checkpoint is None or checkpoint == {"seq": 0, "digest": _GENESIS}
+        with self._transaction() as db:
+            for seq, _, _, digest, _ in self._verified_rows(db):
+                if checkpoint is not None and checkpoint["seq"] == seq:
+                    matched = hmac.compare_digest(checkpoint["digest"], digest)
+        if not matched:
+            raise IntegrityError("Journal does not contain the trusted checkpoint.")
+        return {"seq": seq, "digest": digest}
+
     def verify(self) -> bool:
         """Return False on a chain mismatch. Connection failures still propagate."""
         try:

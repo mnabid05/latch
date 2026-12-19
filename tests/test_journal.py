@@ -53,3 +53,15 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.store.append({}, nonce="once", valid_ns=invalid)
         self.assertEqual(self.store.append({}, nonce="once")["seq"], 1)
+
+    def test_head_validates_the_suffix_even_after_matching_checkpoint(self):
+        self.assertEqual(self.store.head()["seq"], 0)
+        self.store.append({})
+        first = self.store.head()
+        self.store.append({})
+        self.assertEqual(self.store.head(first)["seq"], 2)
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE latch_audit_v1 SET body='changed' WHERE seq=2")
+        db.close()
+        with self.assertRaises(IntegrityError):
+            self.store.head(first)

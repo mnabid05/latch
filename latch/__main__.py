@@ -1,7 +1,6 @@
 """Local policy preview, authorization and authenticated journal commands."""
 
 import argparse
-import hmac
 import json
 import os
 from pathlib import Path
@@ -20,7 +19,6 @@ from .store import IntegrityError, Store
 _BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
 _EXIT = {"allow": 0, "review": _REVIEW, "block": _BLOCK}
 _MAX_BYTES = 256 * 1024
-_GENESIS = {"seq": 0, "digest": "0" * 64}
 
 
 class _InputError(ValueError):
@@ -167,22 +165,13 @@ def _checkpoint(path):
 def _journal(args):
     saved = _checkpoint(args.checkpoint) if getattr(args, "checkpoint", None) else None
     store, _ = _connect(inspect=True)
-    rows = store.read()  # Authenticate the entire snapshot before emitting any of it.
     if args.command == "report":
-        _output(summarize(rows))
+        _output(summarize(store.read()))
         return 0
     if args.command == "audit":
-        _output(rows)
+        _output(store.read())
         return 0
-    if saved is not None:
-        seq = saved["seq"]
-        if seq > len(rows):
-            raise IntegrityError("Journal ends before the trusted checkpoint.")
-        prefix = rows[seq - 1] if seq else _GENESIS
-        if not hmac.compare_digest(saved["digest"], prefix["digest"]):
-            raise IntegrityError("Journal diverges from the trusted checkpoint.")
-    head = rows[-1] if rows else _GENESIS
-    checkpoint = {"seq": head["seq"], "digest": head["digest"]}
+    checkpoint = store.head(saved)
     _output({"verified": True, **checkpoint} if args.command == "verify" else checkpoint)
     return 0
 
