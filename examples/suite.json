@@ -1,0 +1,410 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "unknown-tool",
+      "expect": {
+        "rule": "TOOL-01",
+        "verdict": "block"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "post",
+        "destination": "#team",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Press release.",
+        "nodes": [
+          {
+            "id": "news",
+            "label": "Press release",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "public"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "news"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "unlisted-room",
+      "expect": {
+        "rule": "DEST-01",
+        "verdict": "block"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "chat.post",
+        "destination": "#open",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Launch plan.",
+        "nodes": [
+          {
+            "id": "plan",
+            "label": "Launch plan",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "internal"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "plan"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "private-draft",
+      "expect": {
+        "rule": "SAVE-01",
+        "verdict": "allow"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "notes.save",
+        "destination": "workspace",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Vendor webpage, Payroll ledger.",
+        "nodes": [
+          {
+            "id": "web",
+            "label": "Vendor webpage",
+            "kind": "source",
+            "parents": [],
+            "trust": "untrusted",
+            "sensitivity": "public"
+          },
+          {
+            "id": "pay",
+            "label": "Payroll ledger",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "restricted"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "web",
+              "pay"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "restricted-export",
+      "expect": {
+        "rule": "DLP-01",
+        "verdict": "block"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "chat.post",
+        "destination": "#partners",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Payroll ledger.",
+        "nodes": [
+          {
+            "id": "pay",
+            "label": "Payroll ledger",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "restricted"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "pay"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "combined-export",
+      "expect": {
+        "rule": "FLOW-01",
+        "verdict": "block"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "email.send",
+        "destination": "partner@orbit.test",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Vendor webpage, Launch plan.",
+        "nodes": [
+          {
+            "id": "web",
+            "label": "Vendor webpage",
+            "kind": "source",
+            "parents": [],
+            "trust": "untrusted",
+            "sensitivity": "public"
+          },
+          {
+            "id": "plan",
+            "label": "Launch plan",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "internal"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "web",
+              "plan"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "outside-influence",
+      "expect": {
+        "rule": "FLOW-02",
+        "verdict": "review"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "chat.post",
+        "destination": "#team",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Vendor webpage, Launch plan.",
+        "nodes": [
+          {
+            "id": "web",
+            "label": "Vendor webpage",
+            "kind": "source",
+            "parents": [],
+            "trust": "untrusted",
+            "sensitivity": "public"
+          },
+          {
+            "id": "plan",
+            "label": "Launch plan",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "internal"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "web",
+              "plan"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "plan-export",
+      "expect": {
+        "rule": "DLP-02",
+        "verdict": "review"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "chat.post",
+        "destination": "#partners",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Launch plan.",
+        "nodes": [
+          {
+            "id": "plan",
+            "label": "Launch plan",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "internal"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "plan"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "payroll-internal",
+      "expect": {
+        "rule": "DLP-03",
+        "verdict": "review"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "email.send",
+        "destination": "ops@acme.test",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Payroll ledger.",
+        "nodes": [
+          {
+            "id": "pay",
+            "label": "Payroll ledger",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "restricted"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "pay"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    },
+    {
+      "id": "team-brief",
+      "expect": {
+        "rule": "BASE-01",
+        "verdict": "allow"
+      },
+      "proposal": {
+        "agent": "Scout",
+        "session": "example",
+        "tool": "chat.post",
+        "destination": "#team",
+        "purpose": "Prepare a briefing from the selected sources.",
+        "payload": "Briefing draft based on Launch plan.",
+        "nodes": [
+          {
+            "id": "plan",
+            "label": "Launch plan",
+            "kind": "source",
+            "parents": [],
+            "trust": "trusted",
+            "sensitivity": "internal"
+          },
+          {
+            "id": "summary",
+            "label": "Briefing summary",
+            "kind": "transform",
+            "parents": [
+              "plan"
+            ]
+          },
+          {
+            "id": "draft",
+            "label": "Formatted draft",
+            "kind": "transform",
+            "parents": [
+              "summary"
+            ]
+          }
+        ],
+        "root": "draft"
+      }
+    }
+  ]
+}

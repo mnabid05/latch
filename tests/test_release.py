@@ -19,6 +19,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(expected, proc.returncode, proc.stderr)
         return json.loads(proc.stdout)
 
+    def test_distributed_suite_matches_every_rule(self):
+        report = self.cli("suite", "examples/suite.json", "--require-all")
+        self.assertEqual(report["missing"], [])
+        self.assertEqual(report["failed"], 0)
+
     def test_rules_list_follows_policy_priority(self):
         from latch.policy import POLICY_VERSION, RULES
         self.assertEqual(self.cli("rules"), {"policy_version": POLICY_VERSION, "rules": RULES})

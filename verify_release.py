@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("LATCH_")}
     for command in (["-m", "unittest", "discover", "-q"], ["-m", "latch", "demo"],
+                    ["-m", "latch", "suite", "examples/suite.json", "--require-all"],
                     ["reference_run.py"], ["evaluate_policy.py"]):
         subprocess.run([sys.executable, "-B", *command], env=env, cwd=ROOT, check=True)
     for path in [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]:
