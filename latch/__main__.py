@@ -9,6 +9,7 @@ import secrets
 import sys
 from tempfile import TemporaryDirectory
 
+from .documents import decode, DocumentError, MAX_BYTES
 from .explain import explain
 from .gateway import Gateway
 from .policy import evaluate
@@ -17,7 +18,6 @@ from .store import IntegrityError, Store, validate_checkpoint
 
 _BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
 _EXIT = {"allow": 0, "review": _REVIEW, "block": _BLOCK}
-_MAX_BYTES = 256 * 1024
 
 
 class _InputError(ValueError):
@@ -59,34 +59,13 @@ def _parse(argv):
     return parser.parse_args(argv)
 
 
-def _unique_object(pairs):
-    obj = {}
-    for key, value in pairs:
-        if key in obj:
-            raise _InputError("Duplicate JSON keys are forbidden.")
-        obj[key] = value
-    return obj
-
-
-def _reject_number(_):
-    raise _InputError("Only integer numbers are accepted.")
-
-
-def _load(path, limit=_MAX_BYTES):
+def _load(path, limit=MAX_BYTES):
     try:
         with path.open("rb") as source:
             data = source.read(limit + 1)
     except OSError:
         raise _InputError("Cannot read the input file.") from None
-    if len(data) > limit:
-        raise _InputError(f"Input exceeds the {limit // 1024} KiB limit.")
-    try:
-        return json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object,
-                          parse_constant=_reject_number, parse_float=_reject_number)
-    except _InputError:
-        raise
-    except (ValueError, RecursionError):
-        raise _InputError("Expected a valid UTF-8 JSON document.") from None
+    return decode(data, limit=limit)
 
 
 def _output(value, stream=None):
@@ -261,7 +240,7 @@ def main(argv=None):
     args = _parse(argv)
     try:
         return _run(args)
-    except _InputError as exc:
+    except (_InputError, DocumentError) as exc:
         print(f"Invalid input. {exc}", file=sys.stderr)
         return _BAD_INPUT
     except IntegrityError as exc:
