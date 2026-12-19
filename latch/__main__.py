@@ -14,7 +14,7 @@ from .gateway import Gateway
 from .policy import evaluate
 from .replay import replay
 from .report import summarize
-from .store import IntegrityError, Store
+from .store import IntegrityError, Store, validate_checkpoint
 
 _BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
 _EXIT = {"allow": 0, "review": _REVIEW, "block": _BLOCK}
@@ -154,12 +154,10 @@ def _approval(gate, proposal, reviewer):
 
 def _checkpoint(path):
     saved = _load(path)
-    if (type(saved) is not dict or saved.keys() != {"seq", "digest"}
-            or type(saved["seq"]) is not int or not 0 <= saved["seq"] < 2**63
-            or type(saved["digest"]) is not str
-            or not re.fullmatch(r"[a-f0-9]{64}", saved["digest"])):
-        raise _InputError("Expected a checkpoint with a sequence and lowercase SHA-256 digest.")
-    return saved
+    try:
+        return validate_checkpoint(saved, allow_empty=True)
+    except ValueError:
+        raise _InputError("Invalid checkpoint format or empty digest.") from None
 
 
 def _journal(args):

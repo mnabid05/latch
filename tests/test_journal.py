@@ -65,3 +65,9 @@ class JournalTests(unittest.TestCase):
         db.close()
         with self.assertRaises(IntegrityError):
             self.store.head(first)
+
+    def test_head_rejects_coercion_and_extra_fields(self):
+        self.store.append({})
+        for changes in ({"seq": True}, {"seq": 1.0}, {"extra": 1}, {"seq": 0}):
+            with self.assertRaises(ValueError):
+                self.store.head({**self.store.head(), **changes})

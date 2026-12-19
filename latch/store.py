@@ -58,6 +58,17 @@ def _postgres(location: str):
     )
 
 
+def validate_checkpoint(value, *, allow_empty=False):
+    """Copy trusted checkpoint data, rejecting booleans and ambiguous empty heads."""
+    if (type(value) is not dict or set(value) != {"seq", "digest"}
+            or type(value["seq"]) is not int or not 0 <= value["seq"] < 2**63
+            or type(value["digest"]) is not str
+            or not re.fullmatch("[0-9a-f]{64}", value["digest"])
+            or (value["seq"] == 0 and (not allow_empty or value["digest"] != _GENESIS))):
+        raise ValueError("Invalid trusted checkpoint.")
+    return value.copy()
+
+
 class Store:
     """One journal per SQLite file or PostgreSQL database, shared across instances.
 
@@ -70,11 +81,7 @@ class Store:
                  initialize: bool = True):
         self._anchor = None
         if checkpoint is not None:
-            if (type(checkpoint) is not dict or set(checkpoint) != {"seq", "digest"}
-                    or type(checkpoint["seq"]) is not int or not 1 <= checkpoint["seq"] < 2**63
-                    or type(checkpoint["digest"]) is not str
-                    or not re.fullmatch("[0-9a-f]{64}", checkpoint["digest"])):
-                raise ValueError("A nonempty trusted checkpoint is required.")
+            checkpoint = validate_checkpoint(checkpoint)
             self._anchor = (checkpoint["seq"], checkpoint["digest"])
         if not isinstance(key, bytes) or len(key) < 32:
             raise ValueError("Supply at least 32 bytes of secret key material.")
@@ -224,6 +231,8 @@ class Store:
 
     def head(self, checkpoint: dict | None = None) -> dict:
         """Authenticate the entire journal without retaining the event bodies."""
+        if checkpoint is not None:
+            checkpoint = validate_checkpoint(checkpoint, allow_empty=True)
         seq, digest = 0, _GENESIS
         matched = checkpoint is None or checkpoint == {"seq": 0, "digest": _GENESIS}
         with self._transaction() as db:
