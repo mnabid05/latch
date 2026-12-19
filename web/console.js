@@ -261,7 +261,12 @@ function parseJournal(bytes){
     }
     return input;
 }
-let auditKey=null;
+let auditKey=null, auditOffset=0;
+const auditPageSize=25;
+function resetAudit(){
+    auditKey=null;
+    auditOffset=0;
+}
 function audit(){
     const rows=auditKey?journal.filter(r=>r.event.fingerprint===auditKey):journal;
     main.innerHTML=`<div class="page-head"><h1>Audit log</h1><div class="actions">${imported?'<button data-cmd="sample">Use sample</button>':''}
@@ -272,16 +277,19 @@ function audit(){
     <details><summary>How to open your own journal</summary><p>From the project directory, run <code>python3 -m latch audit &gt; audit.json</code> with the journal key and database configured. Open the resulting JSON here. The file stays in this tab. An export can contain private identifiers.</p></details></section>
     ${auditKey?`<div class="audit-filter"><span>Same proposal <code>${auditKey.slice(0,12)}…</code></span>
     <button class="link" data-cmd="allEvents">Show all events</button></div>`:''}
-    <section class="panel journal">${rows.map(({seq,digest,event:e})=>`<button class="audit-line" data-audit="${seq-1}"><code>#${seq}</code>
+    <section class="panel journal">${rows.slice(auditOffset,auditOffset+auditPageSize).map(({seq,digest,event:e})=>`<button class="audit-line" data-audit="${seq-1}"><code>#${seq}</code>
     <div><h3>${esc(e.agent)} <span class="secondary">/</span> <code>${esc(e.tool)}</code></h3><p>${esc(e.message)}</p></div>
-    ${badge(e.outcome)}<code class="hash">${digest.slice(0,12)}…</code>${icon('right')}</button>`).join('')||'<div class="empty">This journal contains no events.</div>'}</section>`;
+    ${badge(e.outcome)}<code class="hash">${digest.slice(0,12)}…</code>${icon('right')}</button>`).join('')||'<div class="empty">This journal contains no events.</div>'}
+    ${rows.length>auditPageSize?`<div class="pagination"><span>${auditOffset+1}–${Math.min(auditOffset+auditPageSize,rows.length)} of ${rows.length}</span>
+    <div class="actions"><button data-page="-1" ${auditOffset?'':'disabled'}>Previous</button>
+    <button data-page="1" ${auditOffset+auditPageSize>=rows.length?'disabled':''}>Next</button></div></div>`:''}</section>`;
     $('upload').onchange=async e=>{
         const file=e.target.files[0]; if(!file)return;
         try{
             if(file.size>5*1024*1024)throw Error();
             const input=parseJournal(await file.arrayBuffer());
             if(!e.target.isConnected)return;
-            if(state.page==='audit'){auditKey=null;journal=input;imported=true;audit();}
+            if(state.page==='audit'){resetAudit();journal=input;imported=true;audit();}
         }catch{e.target.value='';notify('Cannot open this journal. Use a UTF-8 gateway export starting at entry 1 with valid links, up to 5 MiB and 5,000 records.');}
     };
 }
@@ -404,8 +412,8 @@ const commands={
         }
         save('latch-actions.json',actions);
     },
-    allEvents:()=>{auditKey=null;audit();},
-    import:()=>$('upload').click(),sample:()=>{auditKey=null;journal=D.journal;imported=false;audit();},
+    allEvents:()=>{resetAudit();audit();},
+    import:()=>$('upload').click(),sample:()=>{resetAudit();journal=D.journal;imported=false;audit();},
     clear:()=>{reset();$('query').value='';table();},
     reset:()=>{$('ag').value=$('tool').value=$('ver').value=$('src').value='-1';},
     apply:()=>{Object.assign(state,{source:D.sources[+$('src').value]?.id||'',b:+$('ag').value,t:+$('tool').value,v:verdicts[+$('ver').value]||'',offset:0});drawer.close();table();}
@@ -420,7 +428,13 @@ document.addEventListener('click',e=>{
     if(d.clear){state[d.clear]=['source','v'].includes(d.clear)?'':-1;state.offset=0;table();}
     if(d.move){state.offset+=pageSize*(+d.move);table();document.querySelector('.feed').scrollIntoView({block:'start'});}
     if(d.row)details(data.find(a=>a.id===+d.row));
+    if(d.page){
+        auditOffset+=Number(d.page)*auditPageSize;
+        audit();
+        document.querySelector('.audit-line').focus();
+    }
     if(d.related!==undefined){
+        auditOffset=0;
         auditKey=journal[+d.related].event.fingerprint;
         drawer.close();audit();
     }
