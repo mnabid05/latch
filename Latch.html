@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-8PByCy0ZJBLTzt9OwovMlTtki6hJmih/qev7tOLAjvo='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-4T3gcqEO05BzJnI3CnoLYEGjZ8q42+IgLMCGwcuyPCI='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Latch · Agent firewall</title>
 <style>:root{
@@ -512,6 +512,26 @@ function policies(){
     ${D.rules.map(r=>`<article class="policy"><code>${r.id}</code><div><h3>${r.title}</h3><p>${r.description}</p></div>${badge(r.verdict)}</article>`).join('')}</section>
     <section class="panel pad"><h2>Destination boundaries</h2><p>Only addresses at the exact domain <code>acme.test</code>, the <code>#team</code> channel and <code>workspace</code> count as internal. Invalid routes and unknown tools are blocked.</p></section>`;
 }
+function parseJournal(bytes){
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+    const input=JSON.parse(text);
+    const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+    const visible=x=>typeof x==='string'&&x.length<=512&&
+        !/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(x);
+    if(!Array.isArray(input)||input.length>5000)throw Error();
+    let previous='0'.repeat(64);
+    for(const [index,row] of input.entries()){
+        const ev=row?.event;
+        if(row?.seq!==index+1||row.previous!==previous||!hash(row.digest)||
+           !ev||!hash(ev.fingerprint)||!verdicts.includes(ev.verdict)||
+           ![...verdicts,'approved'].includes(ev.outcome)||
+           !['time','session','agent','tool','message','rule'].every(key=>visible(ev[key]))){
+            throw Error();
+        }
+        previous=row.digest;
+    }
+    return input;
+}
 function audit(){
     main.innerHTML=`<div class="page-head"><h1>Audit log</h1><div class="actions">${imported?'<button data-cmd="sample">Use sample</button>':''}
     <input id="upload" hidden type="file" accept=".json,application/json"><button data-cmd="import">${icon('upload')}Open CLI export</button></div></div>
@@ -526,18 +546,10 @@ function audit(){
         const file=e.target.files[0]; if(!file)return;
         try{
             if(file.size>5*1024*1024)throw Error();
-            const input=JSON.parse(await file.text());
-            if(!Array.isArray(input)||input.length>5000)throw Error();
-            let prev='0'.repeat(64);
-            for(const [i,row] of input.entries()){
-                const ev=row.event;
-                if(row.seq!==i+1||row.previous!==prev||typeof row.digest!=='string'||!/^[0-9a-f]{64}$/.test(row.digest)||
-                    !ev||![...verdicts,'approved'].includes(ev.outcome)||
-                    !['time','session','agent','tool','message','rule','verdict','fingerprint'].every(k=>typeof ev[k]==='string'&&ev[k].length<=512))throw Error();
-                prev=row.digest;
-            }
+            const input=parseJournal(await file.arrayBuffer());
+            if(!e.target.isConnected)return;
             if(state.page==='audit'){journal=input;imported=true;audit();}
-        }catch{e.target.value='';notify('Cannot open this journal. Check its format, sequence and links (5 MB or 5,000 records max).');}
+        }catch{e.target.value='';notify('Cannot open this journal. Use a UTF-8 gateway export starting at entry 1 with valid links, up to 5 MiB and 5,000 records.');}
     };
 }
 function show(title,body,actions=''){
