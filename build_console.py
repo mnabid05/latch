@@ -96,15 +96,28 @@ def render():
     return html.replace("/*SCRIPT_HASH*/", digest).replace("/*SCRIPT*/", code)
 
 
+def artifacts():
+    return {
+        BASE / "Latch.html": render(),
+        **{BASE / "examples" / (name + ".json"): json.dumps(action, indent=2) + "\n"
+           for name, action in examples().items()},
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--refresh-sample", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="fail on stale generated files")
+    mode.add_argument("--refresh-sample", action="store_true",
                         help="replace the fixed demo journal with a new synthetic run")
-    if parser.parse_args().refresh_sample:
+    args = parser.parse_args()
+    if args.refresh_sample:
         (BASE / "web/sample.json").write_text(
             json.dumps(sample_journal(), indent=2) + "\n", encoding="utf-8")
-    for name, action in examples().items():
-        (BASE / "examples" / (name + ".json")).write_text(
-            json.dumps(action, indent=2) + "\n", encoding="utf-8")
-    (BASE / "Latch.html").write_text(render(), encoding="utf-8")
-    print("Built Latch.html and three CLI examples.")
+    for path, content in artifacts().items():
+        if args.check:
+            if not path.is_file() or path.read_bytes() != content.encode("utf-8"):
+                raise SystemExit(f"Stale artifact {path.name}. Run python3 build_console.py")
+        else:
+            path.write_bytes(content.encode("utf-8"))
+    print("Checked console and examples." if args.check else "Built console and examples.")
