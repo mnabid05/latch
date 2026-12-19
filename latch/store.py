@@ -80,9 +80,14 @@ class Store:
             raise ValueError("Supply at least 32 bytes of secret key material.")
         self._key = hmac.digest(key, b"latch/audit/v1", "sha256")
         self._location = os.fspath(location)
+        if type(self._location) is not str or not self._location.strip():
+            raise ValueError("Use a nonblank journal location.")
         self._pg = self._location.startswith(("postgres://", "postgresql://"))
-        if not self._pg and (self._location in ("", ":memory:") or "://" in self._location):
+        if not self._pg and (self._location == ":memory:" or self._location.lower().startswith("file:") or "://" in self._location):
             raise ValueError("Use a persistent SQLite path or PostgreSQL URL.")
+        if not self._pg:
+            # A worker changing directories must never reset the replay ledger.
+            self._location = str(Path(self._location).absolute())
         self._table = "public.latch_audit_v1" if self._pg else "latch_audit_v1"
         self._initialize = initialize
         if not initialize:
