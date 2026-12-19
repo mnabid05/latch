@@ -42,6 +42,19 @@ class GatewayTests(unittest.TestCase):
         self.public = {**self.action, "tool": "notes.save", "destination": "workspace"}
         self.blocked = {**self.action, "destination": "not-an-address"}
 
+    def test_private_identifiers_are_stable_and_field_separated(self):
+        gate = Gateway(self.store, self.key, private_ids=True)
+        p = {**self.action, "agent": "someone", "session": "someone"}
+        gate.authorize(p)
+        gate.authorize(p)
+        a, b = [x["event"] for x in self.store.read()]
+        self.assertNotIn("someone", repr(a))
+        self.assertNotEqual(a["agent"], a["session"])
+        self.assertEqual(a["agent"], b["agent"])
+        self.assertEqual(a["fingerprint"], self.gateway.check(p)["fingerprint"])
+        with self.assertRaises(ValueError):
+            Gateway(self.store, self.key, private_ids="false")
+
     def test_preview_is_read_only_and_agnostic_to_object_key_order(self):
         action = self.action
         original = deepcopy(action)

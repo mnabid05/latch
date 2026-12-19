@@ -28,9 +28,12 @@ def _mac(key: bytes, data: str) -> str:
 class Gateway:
     """Use only in the trusted broker. Expose approve to authenticated reviewers only."""
 
-    def __init__(self, store: Store, key: bytes):
+    def __init__(self, store: Store, key: bytes, *, private_ids: bool = False):
         if not isinstance(key, bytes) or len(key) < 32:
             raise ValueError("Gateway requires at least 32 bytes of secret key material.")
+        if type(private_ids) is not bool:
+            raise ValueError("private_ids must be a boolean.")
+        self._private_ids = private_ids
         self._store = store
         self._fingerprints = hmac.digest(key, b"latch/v1/proposal", "sha256")
         self._approvals = hmac.digest(key, b"latch/v1/approval", "sha256")
@@ -60,7 +63,9 @@ class Gateway:
                 nonce: str | None = None, valid_ns: tuple[int, int] | None = None) -> int:
         def identifier(field: str) -> str:
             value = proposal[field]
-            return value if _ID.fullmatch(value) else "id-" + self._alias(field, value)
+            if self._private_ids or not _ID.fullmatch(value):
+                return "id-" + self._alias(field, value)
+            return value
 
         event = {
             "time": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
