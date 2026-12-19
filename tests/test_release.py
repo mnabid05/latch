@@ -45,3 +45,20 @@ class ReleaseTests(unittest.TestCase):
             f.write_text(json.dumps([record]))
             drift = self.cli("replay", f, expected=7)
             self.assertEqual(drift["changes"][0]["current"], ["FLOW-01", "block"])
+
+    def test_reference_host_limits_delegation_and_aliases_both_ids(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from reference_run import delegation
+        from unittest.mock import patch
+        from latch.store import Store
+
+        key = b"r" * 32
+        with TemporaryDirectory() as folder, redirect_stdout(StringIO()), \
+                patch("reference_run.secrets.token_bytes", return_value=key):
+            delegation(folder)
+            store = Store(Path(folder) / "family.sqlite3", key, initialize=False)
+            row, = store.read()
+            self.assertEqual(row["event"]["outcome"], "allow")
+            for field in ("agent", "session"):
+                self.assertRegex(row["event"][field], "^id-[a-f0-9]{24}$")

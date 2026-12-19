@@ -4,7 +4,7 @@ import secrets
 import tempfile
 from pathlib import Path
 
-from latch.broker import Run, Source
+from latch.broker import Limits, Run, Source
 from latch.gateway import Gateway
 from latch.store import Store
 
@@ -40,6 +40,30 @@ def run(directory):
         raise SystemExit("Unexpected demonstration result.")
 
 
+def delegation(directory):
+    key = secrets.token_bytes(32)
+    store = Store(Path(directory) / "family.sqlite3", key)
+    gate = Gateway(store, key, private_ids=True)
+    root = Run(gate, agent="Scout", session="parent", purpose="Write update",
+               routes=frozenset({("chat.post", "#team")}),
+               limits=Limits(max_depth=1, max_sessions=3, max_deliveries=1, max_bytes=80))
+    root.observe(Source("note.v2", "Brief", "trusted", "internal", "Ship on Friday."))
+    first, second = [root.handoff(agent="Writer", session=s, purpose="Post update")
+                     for s in ("first", "second")]
+    request = {"tool": "chat.post", "destination": "#team", "payload": "Ship on Friday."}
+    first.submit(request)
+    try:
+        second.submit(request)
+    except PermissionError:
+        print("Shared delivery cap enforced", root.usage())
+    else:
+        raise SystemExit("Sibling exceeded the shared cap.")
+    root.stop_family()
+    if len(first.outbox) != 1 or second.outbox or store.head()["seq"] != 1:
+        raise SystemExit("Unexpected delegation result.")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         run(directory)
+        delegation(directory)
