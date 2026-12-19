@@ -21,6 +21,8 @@ def replay(records: list) -> dict:
     if type(records) is not list or not 1 <= len(records) <= 5000:
         raise ValueError("Expected 1 to 5,000 exported actions.")
     changes = []
+    rank = {"allow": 0, "review": 1, "block": 2}
+    drift = {"relaxed": 0, "tightened": 0, "rule_only": 0}
     counts = dict(allow=0, review=0, block=0)
     for index, record in enumerate(records, 1):
         if (type(record) is not dict or set(record) != {"time", "proposal", "rule", "verdict"}
@@ -34,7 +36,11 @@ def replay(records: list) -> dict:
             raise ValueError(f"Invalid proposal at row {index}.") from None
         counts[result["verdict"]] += 1
         if (record["rule"], record["verdict"]) != (result["rule"], result["verdict"]):
-            changes.append({"row": index, "previous": [record["rule"], record["verdict"]],
+            delta = rank[result["verdict"]] - rank[record["verdict"]]
+            category = "tightened" if delta > 0 else "relaxed" if delta < 0 else "rule_only"
+            drift[category] += 1
+            changes.append({"row": index, "category": category,
+                            "previous": [record["rule"], record["verdict"]],
                             "current": [result["rule"], result["verdict"]]})
     return {"policy_version": POLICY_VERSION, "checked": len(records),
-            "current": counts, "changes": changes}
+            "current": counts, "changes": changes, "drift": drift}

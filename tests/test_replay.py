@@ -44,3 +44,11 @@ class ReplayTests(unittest.TestCase):
                 replay([self.row, {**self.row, "time": timestamp}])
         with self.assertRaisesRegex(ValueError, "proposal at row 1"):
             replay([{**self.row, "proposal": {}}])
+
+    def test_replay_distinguishes_relaxations_from_rule_renames(self):
+        result = replay([{**self.row, "verdict": "block"},
+                         {**self.row, "verdict": "allow"},
+                         {**self.row, "rule": "OLD-01"}, self.row])
+        self.assertEqual(result["drift"], {"tightened": 1, "relaxed": 1, "rule_only": 1})
+        self.assertEqual([item["category"] for item in result["changes"]],
+                         ["relaxed", "tightened", "rule_only"])
