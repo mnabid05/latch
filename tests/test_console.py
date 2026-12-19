@@ -62,3 +62,12 @@ class ConsoleTests(unittest.TestCase):
             path = BASE / "examples" / (expected + ".json")
             self.assertEqual(p, json.loads(path.read_text(encoding="utf-8")))
             self.assertEqual(evaluate(p)["verdict"], expected)
+
+    def test_only_the_built_script_is_permitted(self):
+        import hashlib
+        import base64
+        self.assertEqual(self.html.count("<script>"), 1)
+        code = self.html.split("<script>")[1].split("</script>")[0]
+        expected = base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()
+        self.assertIn(f"script-src 'sha256-{expected}'", self.html)
+        self.assertNotIn("script-src 'unsafe-inline'", self.html)

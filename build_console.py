@@ -3,6 +3,8 @@
 from itertools import combinations
 from pathlib import Path
 import argparse
+import base64
+import hashlib
 import json
 import secrets
 import tempfile
@@ -90,7 +92,8 @@ def render():
     code = (web / "console.js").read_text(encoding="utf-8")
     code = code.replace("/*DATA*/null", json.dumps(data, separators=(",", ":")).replace("<", r"\u003c"))
     html = html.replace("/*STYLE*/", (web / "style.css").read_text(encoding="utf-8"))
-    return html.replace("/*SCRIPT*/", code)
+    digest = base64.b64encode(hashlib.sha256(code.encode("utf-8")).digest()).decode("ascii")
+    return html.replace("/*SCRIPT_HASH*/", digest).replace("/*SCRIPT*/", code)
 
 
 if __name__ == "__main__":
