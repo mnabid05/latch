@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from .documents import decode, DocumentError, MAX_BYTES
 from .explain import explain
 from .gateway import Gateway
-from .policy import evaluate
+from .policy import evaluate, POLICY_VERSION, RULES
 from .replay import replay
 from .store import IntegrityError, Store, validate_checkpoint
 
@@ -34,6 +34,7 @@ def _parse(argv):
     def command(name, description):
         return commands.add_parser(name, help=description, allow_abbrev=False)
 
+    command("rules", "list the ordered rule catalog as JSON")
     command("demo", "run an isolated demonstration with a temporary journal")
     compare = command("replay", "compare simulator exports with current policy")
     compare.add_argument("--fail-on", choices=("change", "relaxation"), default="change",
@@ -205,6 +206,9 @@ def _demo():
 
 
 def _run(args):
+    if args.command == "rules":
+        _output({"policy_version": POLICY_VERSION, "rules": RULES})
+        return 0
     if args.command == "demo":
         return _demo()
     if args.command in ("verify", "audit", "checkpoint", "report"):

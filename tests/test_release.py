@@ -19,6 +19,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(expected, proc.returncode, proc.stderr)
         return json.loads(proc.stdout)
 
+    def test_rules_list_follows_policy_priority(self):
+        from latch.policy import POLICY_VERSION, RULES
+        self.assertEqual(self.cli("rules"), {"policy_version": POLICY_VERSION, "rules": RULES})
+
     def test_explanation_and_export_replay_end_to_end(self):
         example = ROOT / "examples" / "block.json"
         result = self.cli("check", str(example), "--explain", expected=4)
