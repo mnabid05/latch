@@ -230,3 +230,11 @@ pre{padding:16px;border-radius:10px;background:#f5f6fb;font-size:12px;overflow-w
 .route-option{justify-content:space-between;height:auto;text-align:left;padding:10px 12px}
 .route-option small{display:block;color:var(--muted);font:11px var(--mono);margin-top:4px}
 .route-option[aria-pressed=true]{border-color:var(--accent);background:#f7f6ff}
+
+@media(max-width:780px){
+ .feed-head{flex-wrap:wrap}.feed-head .actions{width:100%;flex-wrap:wrap}
+ .feed-head .search{min-width:125px;flex:1}.feed-head .search input{width:100%}
+}
+@media(max-width:440px){
+ .feed-head .search{flex-basis:100%}.feed-head [data-cmd=suite]{margin-left:auto}
+}

@@ -116,6 +116,7 @@ function monitor(){
     <section class="panel feed"><div class="feed-head"><h2>Action log</h2><div class="actions">
       <label class="search">${icon('search',18)}<input id="query" type="search" aria-label="Search actions" placeholder="Search actions…" value="${esc(state.q)}"></label>
       <button data-cmd="filters" id="filterbtn">${icon('filter',16)}Filters</button>
+      <button data-cmd="suite" title="Save displayed cases for the CLI" aria-label="Save policy test suite">Suite JSON</button>
       <button data-cmd="export" title="Export filtered actions as JSON" aria-label="Export filtered actions as JSON" class="square">${icon('download',17)}</button></div></div>
       <div id="chips"></div><div id="table"></div>
     </section><p class="footnote">Synthetic activity · Times shown locally · No tools are executed</p>`;
@@ -216,6 +217,7 @@ function table(){
         (selected.length?'<button class="link" data-cmd="clear">Clear all</button>':'');
     $('filterbtn').classList.toggle('active',!!selected.length);
     document.querySelector('[data-cmd="export"]').disabled=!l;
+    document.querySelector('[data-cmd="suite"]').disabled=!l;
     for(const el of document.querySelectorAll('.node'))el.setAttribute('aria-pressed',current(el.dataset.dim,+el.dataset.j));
     $('table').innerHTML=l?`<div class="table-line heading"><span>Time ${icon('down',12)}</span><span>Agent</span><span>Tool</span><span>Destination</span><span>Policy</span><span>Decision</span><span></span></div>`+
         rows.slice(state.offset,state.offset+pageSize).map(a=>{
@@ -342,6 +344,7 @@ function help(){
     show('How Latch works',`<h3>Start with Scout</h3><p>Open Scout’s blocked email to partner@orbit.test. Its briefing combined a vendor webpage with an internal launch plan. Both sources still count after summarization.</p>
     <h3>Try a different route</h3><p>Choose <b>Simulate variant</b> and switch to <code>chat.post</code> in <code>#team</code>. The draft now needs human review. Rebuild with only the launch plan selected and the internal post becomes allowed.</p>
     <h3>Explore the monitor</h3><p>Select a node to filter the log. Band width represents call volume between adjacent columns. The activity is synthetic. New simulations last until you reload the file.</p>
+    <h3>Keep a regression suite</h3><p>Filter the action log and select <b>Suite JSON</b>. This saves one example per agent, route and input set. Review its expectations, then run <code>python3 -m latch suite latch-suite.json</code>.</p>
     <h3>Use the Python gateway</h3><p>Save a proposal as JSON, then run <code>python3 -m latch check proposal.json</code> in the project folder. The console uses precomputed results for the choices shown. Only the Python gateway records authenticated decisions and issues one-use approvals.</p>
     <p>Source labels must come from a trusted broker. Latch does not read payload text to detect secrets or malicious instructions.</p>`,
     `<button data-cmd="new" class="primary">${icon('play',16)}Simulate action</button>`);
@@ -358,6 +361,17 @@ function run(){
 const commands={
     close:()=>drawer.close(), filters, new:()=>simulator(data.find(a=>a.id===930)), variant:()=>simulator(draft), run,
     proposal:()=>save('proposal.json',toProposal(draft)),
+    suite:()=>{
+        const unique=new Map();
+        for(const a of filtered()){
+            const key=`${a.b}:${keyFor(a)}`;
+            if(!unique.has(key))unique.set(key,{
+                id:`action-${a.id}`,expect:{rule:a.rule,verdict:a.v},proposal:toProposal(a)
+            });
+        }
+        save('latch-suite.json',{version:1,cases:[...unique.values()]});
+        notify(`Saved ${unique.size} distinct cases. Review expected decisions before using them in CI.`);
+    },
     export:()=>save('latch-actions.json',filtered().map(a=>({time:new Date(a.time).toISOString(),proposal:toProposal(a),rule:a.rule,verdict:a.v}))),
     import:()=>$('upload').click(),sample:()=>{journal=D.journal;imported=false;audit();},
     clear:()=>{reset();$('query').value='';table();},
