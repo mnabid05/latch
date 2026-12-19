@@ -305,7 +305,9 @@ function simulator(a){
        <div class="fields">${select('ag','Agent',options(D.agents,a.b))}${select('tool','Tool',options(tools,a.t))}</div>
        ${select('dst','Destination',options(D.routes[tools[a.t]],a.d))}
        <h3>Sources for the draft</h3><div class="checks">${D.sources.map(s=>`<label class="source"><input type="checkbox" name="source" value="${s.id}" ${a.ids.includes(s.id)?'checked':''}><span>${s.label}</span><small>${s.trust} · ${s.sensitivity}</small></label>`).join('')}</div>
-       <div id="prediction" aria-live="polite"></div>`,
+       <div id="prediction" aria-live="polite"></div>
+       <details id="comparison"><summary>Compare all 7 destinations</summary>
+       <div class="route-list"></div></details>`,
        `<button data-cmd="proposal">${icon('download')}Proposal JSON</button><button class="primary" data-cmd="run">${icon('play',16)}Run simulation</button>`);
     function update(e){
         draft.b=+$('ag').value;draft.t=+$('tool').value;
@@ -314,8 +316,25 @@ function simulator(a){
         draft.ids=[...drawer.querySelectorAll('input:checked')].map(n=>n.value);
         const valid=!!draft.ids.length;
         for(const b of drawer.querySelectorAll('.dialog-actions button'))b.disabled=!valid;
+        $('comparison').hidden=!valid;
+        $('comparison').querySelector('.route-list').innerHTML=valid?tools.map((tool,t)=>
+            D.routes[tool].map((dest,d)=>{
+                const alt=classify({...draft,t,d});
+                const active=draft.t===t&&draft.d===d;
+                return `<button class="route-option" data-route="${t},${d}" aria-pressed="${active}">
+                    <span>${esc(dest)}<small>${tool} · ${alt.rule}</small></span>${badge(alt.v)}</button>`;
+            }).join('')).join(''):'';
         $('prediction').innerHTML=valid?reason(classify(draft)):'<p>Select at least one source to evaluate the draft.</p>';
     }
+    $('comparison').onclick=e=>{
+        const item=e.target.closest('[data-route]');
+        if(!item)return;
+        const [t,d]=item.dataset.route.split(',').map(Number);
+        $('tool').value=t;
+        $('dst').innerHTML=options(D.routes[tools[t]],d);
+        update();
+        $('comparison').querySelector('[aria-pressed=true]').focus();
+    };
     drawer.querySelector('.dialog-body').onchange=update;
     update();
 }

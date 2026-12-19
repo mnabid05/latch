@@ -225,3 +225,8 @@ pre{padding:16px;border-radius:10px;background:#f5f6fb;font-size:12px;overflow-w
 }
 @media(max-width:370px){.switch button{padding:0 5px}.total,.entry .badge svg,.dialog-actions svg,.page-head button svg{display:none}.node code{font-size:10px}.legend{gap:6px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.route-list{display:grid;gap:6px;margin-top:12px}
+.route-option{justify-content:space-between;height:auto;text-align:left;padding:10px 12px}
+.route-option small{display:block;color:var(--muted);font:11px var(--mono);margin-top:4px}
+.route-option[aria-pressed=true]{border-color:var(--accent);background:#f7f6ff}
