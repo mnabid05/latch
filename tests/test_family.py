@@ -84,3 +84,18 @@ class FamilyTests(unittest.TestCase):
         self.assertEqual(root.usage(), {"sessions": 2, "depth": 0,
                                       "deliveries_reserved": 1, "bytes_reserved": 8})
         self.assertEqual(child.usage()["depth"], 1)
+
+    def test_stop_applies_to_all_existing_children_and_is_idempotent(self):
+        root = self.start()
+        child = self.child(root)
+        child.submit(self.message)
+        child.stop_family()
+        root.stop_family()
+        for run in (root, child):
+            for op in (lambda: self.child(run, "newer"), lambda: run.review_copy(self.message),
+                       lambda: run.submit(self.message),
+                       lambda: run.observe(Source("x", "X", "trusted", "public", "X"))):
+                with self.assertRaises(PermissionError):
+                    op()
+        self.assertEqual(len(child.outbox), 1)
+        self.assertEqual(len(self.db.read()), 1)

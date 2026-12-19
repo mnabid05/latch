@@ -62,6 +62,11 @@ class _Family:
         self.sessions = {session}
         self.deliveries = 0
         self.bytes_used = 0
+        self.stopped = False
+
+    def ensure_active(self):
+        if self.stopped:
+            raise PermissionError("This run family has stopped.")
 
     def reserve(self, size):
         cap = self.limits.max_deliveries
@@ -107,7 +112,8 @@ class Run:
         """Host only. Label each authorized input before exposing its text."""
         if type(source) is not Source or type(source.text) is not str:
             raise ValueError("Expected a catalog source with text.")
-        with self._lock:
+        with self._lock, self._family.lock:
+            self._family.ensure_active()
             key = source.version_id
             _lineage([source.metadata()], key)
             if key == "context" or (key in self._sources and self._sources[key] != source):
@@ -125,6 +131,7 @@ class Run:
         either process must be recorded separately before exposing their text.
         """
         with self._lock, self._family.lock:
+            self._family.ensure_active()
             if type(session) is not str or session in self._family.sessions:
                 raise ValueError("A handoff requires a unique session in this run family.")
             if not self._sources:
@@ -145,6 +152,7 @@ class Run:
             return child
 
     def _build(self, request: dict) -> dict:
+        self._family.ensure_active()
         if type(request) is not dict:
             raise ValueError("Expected a tool request.")
         args = request.copy()
@@ -162,7 +170,7 @@ class Run:
 
     def review_copy(self, request: dict) -> dict:
         """Independent snapshot for the host's authenticated review channel."""
-        with self._lock:
+        with self._lock, self._family.lock:
             proposal = self._build(request)
             self._gateway.check(proposal)
             return proposal
@@ -183,6 +191,11 @@ class Run:
             else:
                 self._family.refund(size)
             return result
+
+    def stop_family(self) -> None:
+        """Wait for in-flight submissions and reject all future work in this family."""
+        with self._family.lock:
+            self._family.stopped = True
 
     def usage(self) -> dict:
         """Return a consistent host-only snapshot without session identifiers."""
