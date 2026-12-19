@@ -49,6 +49,7 @@ def _parse(argv):
         sub.add_argument("file", type=Path, metavar="FILE", help="proposal JSON file")
     authorize.add_argument("--token-stdin", action="store_true",
                            help="read one approval token from redirected standard input")
+    approve.add_argument("--ttl", type=int, default=120, help="grant lifetime (1–300 seconds)")
     approve.add_argument("--reviewer", required=True, metavar="ID", help="local reviewer ID")
     revoke = command("revoke", "cancel a matching grant read from redirected stdin")
     revoke.add_argument("file", type=Path, metavar="FILE")
@@ -112,7 +113,7 @@ def _token():
     return raw.decode("ascii").removesuffix("\n").removesuffix("\r")
 
 
-def _approval(gate, proposal, reviewer):
+def _approval(gate, proposal, reviewer, ttl):
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise _InputError("Approval requires an interactive terminal on stdin and stderr.")
     if not reviewer.strip() or len(reviewer) > 128 or not reviewer.isprintable():
@@ -126,13 +127,13 @@ def _approval(gate, proposal, reviewer):
     print("Policy", decision["rule"], decision["reason"], file=sys.stderr)
     print("Fingerprint", decision["fingerprint"], file=sys.stderr)
     print("Reviewer", json.dumps(reviewer, ensure_ascii=True), file=sys.stderr)
-    print("Type APPROVE to grant one use for 120 seconds. Anything else cancels.",
+    print(f"Type APPROVE to grant one use for {ttl} seconds. Anything else cancels.",
           file=sys.stderr, flush=True)
     if sys.stdin.readline(16) != "APPROVE\n":
         print("Approval cancelled.", file=sys.stderr)
         return _BLOCK
     # Sign the reviewed snapshot. Never reopen the proposal file after confirmation.
-    print(gate.approve(proposal, reviewer))
+    print(gate.approve(proposal, reviewer, ttl))
     return 0
 
 
@@ -235,13 +236,15 @@ def _run(args):
     if args.command == "check":
         _output(explain(proposal) if args.explain else decision)
         return _EXIT[decision["verdict"]]
+    if args.command == "approve" and not 1 <= args.ttl <= 300:
+        raise _InputError("Approval lifetime must be 1 to 300 seconds.")
     privacy = os.environ.get("LATCH_PRIVATE_IDS", "0")
     if privacy not in ("0", "1"):
         raise _InputError("LATCH_PRIVATE_IDS must be 0 or 1.")
     store, key = _connect()
     gate = Gateway(store, key, private_ids=privacy == "1")
     if args.command == "approve":
-        return _approval(gate, proposal, args.reviewer)
+        return _approval(gate, proposal, args.reviewer, args.ttl)
     if args.command == "revoke":
         if not args.operator.strip() or not args.operator.isprintable() or len(args.operator) > 128:
             raise _InputError("Provide a printable operator ID of 1 to 128 characters.")

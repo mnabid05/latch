@@ -165,6 +165,17 @@ class CliTests(unittest.TestCase):
         self.assertNotIn("fixture-bot", audit)
         self.assertNotIn("trial-1", audit)
 
+    def test_review_shows_exact_grant_lifetime(self):
+        args = ("approve", self.file, "--reviewer", "manager", "--ttl")
+        for ttl in ("0", "301"):
+            self.assertEqual(self.cli(*args, ttl, terminal=True)[0], 2)
+        self.assertFalse(self.db.exists())
+        code, token, err = self.cli(*args, "30", terminal=True, data=b"APPROVE\n")
+        self.assertEqual(code, 0)
+        self.assertIn("30 seconds", err)
+        start, end = map(int, token.split(".")[1:3])
+        self.assertEqual(end - start, 30_000_000_000)
+
     def test_aggregate_report_excludes_identifiers(self):
         self.cli("authorize", self.file)
         code, out, _ = self.cli("report")
