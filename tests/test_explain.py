@@ -30,3 +30,17 @@ class ExplanationTests(unittest.TestCase):
         p["nodes"][-1]["parents"].reverse()
         self.assertEqual(explain(p), first)
         self.assertEqual(first["paths"][0]["path"], ["input", "alternate", "out"])
+
+    def test_distinct_branches_supply_joint_evidence(self):
+        p = example()
+        p["nodes"].append({**p["nodes"][0], "id": "plan", "trust": "trusted",
+                           "sensitivity": "internal"})
+        p["nodes"][1]["parents"].append("plan")
+        p["destination"] = "press@outside.test"
+        e = explain(p)
+        self.assertEqual(e["rule"], "FLOW-01")
+        self.assertEqual(e["evidence"], {"outside_influence": ["input"],
+                                          "highest_sensitivity": ["plan"],
+                                          "separate_sources_required": True})
+        p["nodes"][-1]["trust"] = "untrusted"
+        self.assertFalse(explain(p)["evidence"]["separate_sources_required"])

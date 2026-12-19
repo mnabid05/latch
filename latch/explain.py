@@ -27,4 +27,10 @@ def explain(proposal: dict) -> dict:
             route.append(toward_root[route[-1]])
         paths.append({"id": key, "path": route, "untrusted": node["trust"] == "untrusted",
                       "sets_sensitivity": node["sensitivity"] == decision["sensitivity"]})
-    return {**decision, "paths": paths}
+    influence = [item["id"] for item in paths if item["untrusted"]]
+    highest = [item["id"] for item in paths if item["sets_sensitivity"]]
+    return {**decision, "paths": paths, "evidence": {
+        "outside_influence": influence,
+        "highest_sensitivity": highest,
+        "separate_sources_required": bool(influence and set(influence).isdisjoint(highest)),
+    }}
