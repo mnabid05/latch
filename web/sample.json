@@ -1,0 +1,114 @@
+[
+  {
+    "seq": 1,
+    "event": {
+      "agent": "Scout",
+      "fingerprint": "71b46759f4c6a30259112f1072fc822abdf711cdb8bf615e83baf5288005862d",
+      "message": "An untrusted source influenced a proposed export of internal data.",
+      "outcome": "block",
+      "rule": "FLOW-01",
+      "session": "example",
+      "time": "2026-12-15T21:19:03.815Z",
+      "tool": "email.send",
+      "verdict": "block"
+    },
+    "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+    "digest": "cf07028b7ac6e5b1c10278b9465a7222b3e5d8aa2d3c398cf0651a4e0c066f87"
+  },
+  {
+    "seq": 2,
+    "event": {
+      "agent": "Scout",
+      "fingerprint": "7e297831e901cf193dffdbafcde4b000a0e5dea97530aaaff8bee9550e15973f",
+      "message": "An untrusted source influenced this message. Review it before sending.",
+      "outcome": "review",
+      "rule": "FLOW-02",
+      "session": "example",
+      "time": "2026-12-15T21:19:03.819Z",
+      "tool": "chat.post",
+      "verdict": "review"
+    },
+    "previous": "cf07028b7ac6e5b1c10278b9465a7222b3e5d8aa2d3c398cf0651a4e0c066f87",
+    "digest": "7786cd73484c5e52ebdefeea83b7742bdd301acad926911cdc692795fcbd06d7"
+  },
+  {
+    "seq": 3,
+    "event": {
+      "agent": "Scout",
+      "fingerprint": "7e297831e901cf193dffdbafcde4b000a0e5dea97530aaaff8bee9550e15973f",
+      "message": "Reviewer e0665dec77de1de8a785630d granted one use for 120s.",
+      "outcome": "approved",
+      "rule": "FLOW-02",
+      "session": "example",
+      "time": "2026-12-15T21:19:03.819Z",
+      "tool": "chat.post",
+      "verdict": "review"
+    },
+    "previous": "7786cd73484c5e52ebdefeea83b7742bdd301acad926911cdc692795fcbd06d7",
+    "digest": "16b68e002cacdc430fd4baa2c42ab802fdfefafbf2d985d5ad08d77c487f54b2"
+  },
+  {
+    "seq": 4,
+    "event": {
+      "agent": "Scout",
+      "fingerprint": "604867a62c29db9bda32c6714780574e538b6657a912e8af93445862e8f6a153",
+      "message": "Approval is invalid, expired, or already used.",
+      "outcome": "block",
+      "rule": "FLOW-02",
+      "session": "example",
+      "time": "2026-12-15T21:19:03.820Z",
+      "tool": "chat.post",
+      "verdict": "review"
+    },
+    "previous": "16b68e002cacdc430fd4baa2c42ab802fdfefafbf2d985d5ad08d77c487f54b2",
+    "digest": "2b18cbb14cc5ffa0d5378242cc21dadde36c37c306f822146b836b957a7d934e"
+  },
+  {
+    "seq": 5,
+    "event": {
+      "agent": "Scout",
+      "fingerprint": "7e297831e901cf193dffdbafcde4b000a0e5dea97530aaaff8bee9550e15973f",
+      "message": "One-use approval verified for reviewer e0665dec77de1de8a785630d.",
+      "outcome": "allow",
+      "rule": "FLOW-02",
+      "session": "example",
+      "time": "2026-12-15T21:19:03.820Z",
+      "tool": "chat.post",
+      "verdict": "review"
+    },
+    "previous": "2b18cbb14cc5ffa0d5378242cc21dadde36c37c306f822146b836b957a7d934e",
+    "digest": "6e54c87ccd1e956600831ea59fcf5a72db5e8aa6fb6d665ee569b42a3bab7820"
+  },
+  {
+    "seq": 6,
+    "event": {
+      "agent": "Scout",
+      "fingerprint": "7e297831e901cf193dffdbafcde4b000a0e5dea97530aaaff8bee9550e15973f",
+      "message": "Approval is invalid, expired, or already used.",
+      "outcome": "block",
+      "rule": "FLOW-02",
+      "session": "example",
+      "time": "2026-12-15T21:19:03.821Z",
+      "tool": "chat.post",
+      "verdict": "review"
+    },
+    "previous": "6e54c87ccd1e956600831ea59fcf5a72db5e8aa6fb6d665ee569b42a3bab7820",
+    "digest": "15848209f9d35d65dc8b92890a834fdacb26c0e135357c6225f98bd37a7d73d1"
+  },
+  {
+    "seq": 7,
+    "event": {
+      "agent": "Scout",
+      "fingerprint": "76feeb87260da007b8bdd91a1ec3fe03539bc5de8596adf5e829ca7541cd0afa",
+      "message": "The message uses trusted sources and the destination permits this data.",
+      "outcome": "allow",
+      "rule": "BASE-01",
+      "session": "example",
+      "time": "2026-12-15T21:19:03.822Z",
+      "tool": "chat.post",
+      "verdict": "allow"
+    },
+    "previous": "15848209f9d35d65dc8b92890a834fdacb26c0e135357c6225f98bd37a7d73d1",
+    "digest": "9fdc316d73040b27280410728ca4bb8f3571f61fe44c581cd618484e696db976"
+  }
+]

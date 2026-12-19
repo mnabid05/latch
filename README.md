@@ -64,7 +64,7 @@ the policy experiment and documentation link checks.
 | [Journal](latch/store.py) | Verifies the authenticated chain before appending. Spends the nonce in the same transaction as the authorization. Supports SQLite and optional Neon Postgres. |
 | [Console](web/) | Explores synthetic actions, shows source-removal comparisons and reads CLI audit exports. It never receives approval secrets or issues grants. |
 
-The browser ships with policy results for 31 nonempty source selections and seven routes. The tests compare the table against Python for all four agents, covering 868 selectable combinations. The **Monitor** tab is synthetic and resets on reload. **Audit log** opens with a separate seven-entry gateway exercise. It can open an export made by `python3 -m latch audit` and check adjacent links. Only the Python verifier can authenticate the underlying journal. Rebuild the single HTML file and examples after changes with `python3 build_console.py`. Each build creates a fresh disposable audit sample.
+The browser ships with policy results for 31 nonempty source selections and seven routes. The tests compare the table against Python for all four agents, covering 868 selectable combinations. The **Monitor** tab is synthetic and resets on reload. **Audit log** opens with a separate seven-entry gateway exercise. It can open an export made by `python3 -m latch audit` and check adjacent links. Only the Python verifier can authenticate the underlying journal. Rebuild the single HTML file and examples after changes with `python3 build_console.py`. The build reuses a synthetic journal so repeated builds are identical. Use `--refresh-sample` to replace that fixture.
 
 ## What the experiment shows
 

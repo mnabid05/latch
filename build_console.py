@@ -2,6 +2,7 @@
 
 from itertools import combinations
 from pathlib import Path
+import argparse
 import json
 import secrets
 import tempfile
@@ -81,8 +82,9 @@ def sample_journal():
 
 
 def render():
+    journal = json.loads((BASE / "web/sample.json").read_text(encoding="utf-8"))
     data = dict(agents=AGENTS, routes=ROUTES, sources=SOURCES, matrix=compile_matrix(),
-                rules=RULES, version=POLICY_VERSION, journal=sample_journal())
+                rules=RULES, version=POLICY_VERSION, journal=journal)
     web = BASE / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
     code = (web / "console.js").read_text(encoding="utf-8")
@@ -92,6 +94,12 @@ def render():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--refresh-sample", action="store_true",
+                        help="replace the fixed demo journal with a new synthetic run")
+    if parser.parse_args().refresh_sample:
+        (BASE / "web/sample.json").write_text(
+            json.dumps(sample_journal(), indent=2) + "\n", encoding="utf-8")
     for name, action in examples().items():
         (BASE / "examples" / (name + ".json")).write_text(
             json.dumps(action, indent=2) + "\n", encoding="utf-8")

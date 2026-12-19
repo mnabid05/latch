@@ -4,7 +4,7 @@ from itertools import combinations
 import json
 import unittest
 
-from build_console import BASE, AGENTS, SOURCES, ROUTES, examples, proposal, render
+from build_console import sample_journal, BASE, AGENTS, SOURCES, ROUTES, examples, proposal, render
 from latch.policy import RULES, POLICY_VERSION, evaluate
 
 
@@ -21,7 +21,13 @@ class ConsoleTests(unittest.TestCase):
 
     def test_current_console_and_policy(self):
         fresh = render()
-        # The sample run has unique signatures and timestamps at each build.
+        self.assertEqual(fresh, self.html)
+        self.assertEqual(render(), fresh)
+
+        def outcomes(rows):
+            return [(row["event"]["rule"], row["event"]["outcome"]) for row in rows]
+
+        self.assertEqual(outcomes(self.data["journal"]), outcomes(sample_journal()))
         for html in [self.html, fresh]:
             info = read_data(html)
             self.assertEqual(info["rules"], RULES)
@@ -34,9 +40,6 @@ class ConsoleTests(unittest.TestCase):
             self.assertNotIn("/*DATA*/null", html)
             self.assertNotIn("script src", html)
             self.assertIn("default-src 'none'", html)
-        def without_data(html):
-            return html.split("const D = ", 1)[0] + html.split("const D = ", 1)[1].split("\n", 1)[1]
-        self.assertEqual(without_data(fresh), without_data(self.html))
 
     def test_all_selectable_proposals_match_python(self):
         checked = 0
