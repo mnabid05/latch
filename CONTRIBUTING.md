@@ -28,3 +28,11 @@ node tests/browser.mjs
 The test loads the generated file in memory. It exercises narrow and wide
 layouts, compares routes, checks both downloads, and groups related events.
 It never signs into an account or opens an external site.
+
+## Continuous integration
+
+The [workflow](.github/workflows/verify.yml) runs the release check on
+Python 3.11 and 3.14 for main and pull requests. It has read-only repository
+permissions and uses pinned actions. Keep database credentials and approval
+keys out of CI. The optional Neon integration test requires a separate
+empty database and stays outside the default workflow.

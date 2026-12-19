@@ -16,7 +16,7 @@ def main():
                     ["-m", "latch", "suite", "examples/suite.json", "--require-all"],
                     ["reference_run.py"], ["evaluate_policy.py"]):
         subprocess.run([sys.executable, "-B", *command], env=env, cwd=ROOT, check=True)
-    for path in [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]:
+    for path in [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target.startswith(("https://", "#")):
                 continue
