@@ -36,6 +36,8 @@ def _parse(argv):
 
     command("demo", "run an isolated demonstration with a temporary journal")
     compare = command("replay", "compare simulator exports with current policy")
+    compare.add_argument("--fail-on", choices=("change", "relaxation"), default="change",
+                         help="exit 7 on any change or only less restrictive decisions")
     compare.add_argument("file", type=Path, metavar="FILE")
     check = command("check", "preview policy without keys or database access")
     check.description = "Use a file or - to preview a proposal from redirected stdin."
@@ -213,7 +215,9 @@ def _run(args):
         except ValueError as exc:
             raise _InputError(str(exc)) from None
         _output(report)
-        return 7 if report["changes"] else 0
+        failures = (report["drift"]["relaxed"] if args.fail_on == "relaxation"
+                    else len(report["changes"]))
+        return 7 if failures else 0
     if str(args.file) == "-":
         if args.command != "check" or sys.stdin.isatty():
             raise _InputError("Use redirected proposal input with check only.")

@@ -52,3 +52,11 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(result["drift"], {"tightened": 1, "relaxed": 1, "rule_only": 1})
         self.assertEqual([item["category"] for item in result["changes"]],
                          ["relaxed", "tightened", "rule_only"])
+
+    def test_relaxation_gate(self):
+        with TemporaryDirectory() as folder, redirect_stdout(StringIO()):
+            path = Path(folder) / "batch.json"
+            args = ["replay", str(path), "--fail-on", "relaxation"]
+            for verdict, code in (("review", 0), ("allow", 0), ("block", 7)):
+                path.write_text(json.dumps([{**self.row, "verdict": verdict}]))
+                self.assertEqual(main(args), code)
