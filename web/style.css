@@ -243,3 +243,6 @@ pre{padding:16px;border-radius:10px;background:#f5f6fb;font-size:12px;overflow-w
 
 .audit-filter{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}
 .audit-filter+.journal{margin-top:12px}
+
+.visually-hidden,.skip:not(:focus){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.skip:focus{position:fixed;z-index:3;top:8px;left:10px;background:white;padding:10px 15px;border-radius:8px}

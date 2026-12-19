@@ -105,11 +105,12 @@ function navigate(){
     document.querySelector('nav').innerHTML=groups.map(([id,ico,label])=>`<a href="#${id}" ${state.page===id?'aria-current="page"':''}>${icon(ico,18)}${label}</a>`).join('');
     if(drawer.open)drawer.close();
     ({monitor,policies,audit})[state.page]();
+    document.title=`${main.querySelector('h1').textContent} · Latch`;
     window.scrollTo(0,0);
 }
 function simulateButton(){return `<button class="primary" data-cmd="new">${icon('play',16)}Simulate action</button>`}
 function monitor(){
-    main.innerHTML=`<div class="page-head"><h1>Agent activity</h1><div class="actions">
+    main.innerHTML=`<div class="page-head"><h1 tabindex="-1">Agent activity</h1><div class="actions">
       <label class="selectWrap">${icon('clock')}<select aria-label="Activity period" id="period">${[[1,'Last hour'],[24,'Last 24 hours'],[168,'Last 7 days']].map(([h,n])=>`<option value="${h}" ${state.hours===h?'selected':''}>${n}</option>`).join('')}</select>${icon('down',14)}</label>
       ${simulateButton()}</div></div>
     <section class="panel viz"><div class="viz-head"><div class="inline"><h2>${state.chart==='timeline'?'Call volume':'Action flow'}</h2><span class="total">${inPeriod().length} calls</span></div>
@@ -120,6 +121,7 @@ function monitor(){
       <button data-cmd="filters" id="filterbtn">${icon('filter',16)}Filters</button>
       <button data-cmd="suite" title="Save displayed cases for the CLI" aria-label="Save policy test suite">Suite JSON</button>
       <button data-cmd="export" title="Export filtered actions as JSON" aria-label="Export filtered actions as JSON" class="square">${icon('download',17)}</button></div></div>
+      <div role="status" id="results" class="visually-hidden"></div>
       <div id="chips"></div><div id="table"></div>
     </section><p class="footnote">Synthetic activity · Times shown locally · No tools are executed</p>`;
     draw();table();
@@ -214,6 +216,7 @@ function filtered(){
 function table(){
     const rows=filtered(), l=rows.length;
     if(state.offset>=l)state.offset=0;
+    $('results').textContent=l?`Actions ${state.offset+1} to ${Math.min(state.offset+pageSize,l)} of ${l}`:'No matching actions';
     const selected=[['b',D.agents[state.b]],['t',tools[state.t]],['v',labels[state.v]],['source',D.sources.find(s=>s.id===state.source)?.label]].filter(pair=>pair[1]);
     $('chips').innerHTML=selected.map(([k,name])=>`<button class="chip" data-clear="${k}">${name}${icon('x',13)}</button>`).join('')+
         (selected.length?'<button class="link" data-cmd="clear">Clear all</button>':'');
@@ -235,7 +238,7 @@ function table(){
         '<div class="empty"><h3>No matching actions</h3><button class="link" data-cmd="clear">Clear filters and search</button></div>';
 }
 function policies(){
-    main.innerHTML=`<div class="page-head"><h1>Policies</h1>${simulateButton()}</div>
+    main.innerHTML=`<div class="page-head"><h1 tabindex="-1">Policies</h1>${simulateButton()}</div>
     <section class="panel"><div class="pad"><div class="inline"><h2>Evaluation order</h2>${tag('v'+D.version)}</div>
     <p>The first matching rule decides the action. All contributing sources count, including those used before summarization.</p></div>
     ${D.rules.map(r=>`<article class="policy"><code>${r.id}</code><div><h3>${r.title}</h3><p>${r.description}</p></div>${badge(r.verdict)}</article>`).join('')}</section>
@@ -269,7 +272,7 @@ function resetAudit(){
 }
 function audit(){
     const rows=auditKey?journal.filter(r=>r.event.fingerprint===auditKey):journal;
-    main.innerHTML=`<div class="page-head"><h1>Audit log</h1><div class="actions">${imported?'<button data-cmd="sample">Use sample</button>':''}
+    main.innerHTML=`<div class="page-head"><h1 tabindex="-1">Audit log</h1><div class="actions">${imported?'<button data-cmd="sample">Use sample</button>':''}
     <input id="upload" hidden type="file" accept=".json,application/json"><button data-cmd="import">${icon('upload')}Open CLI export</button></div></div>
     <section class="panel pad"><div class="inline"><h2>${imported?'Imported journal':'Sample journal'}</h2>${tag(rows.length+' of '+journal.length+' events')}</div>
     <p>${imported?'The sequence and adjacent links are consistent. This view cannot authenticate the entries.':'These seven events came from a separate Python test run. An approved draft was changed, then retried exactly and replayed.'}
@@ -293,7 +296,14 @@ function audit(){
         }catch{e.target.value='';notify('Cannot open this journal. Use a UTF-8 gateway export starting at entry 1 with valid links, up to 5 MiB and 5,000 records.');}
     };
 }
+let returnFocus;
+drawer.addEventListener('close',()=>{
+    if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+    else main.querySelector('h1')?.focus({preventScroll:true});
+    returnFocus=null;
+});
 function show(title,body,actions=''){
+    if(!drawer.open)returnFocus=document.activeElement;
     drawer.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button class="icon-btn" data-cmd="close" aria-label="Close">${icon('x',22)}</button></div><div class="dialog-body">${body}</div>${actions?`<div class="dialog-actions">${actions}</div>`:''}`;
     if(!drawer.open)drawer.showModal();
     drawer.querySelector('button').focus({preventScroll:true});
@@ -426,7 +436,7 @@ document.addEventListener('click',e=>{
     if(d.chart){state.chart=d.chart;monitor();document.querySelector(`[data-chart="${d.chart}"]`).focus({preventScroll:true});}
     if(d.dim){state[d.dim]=current(d.dim,+d.j)?(d.dim==='v'?'':-1):d.dim==='v'?verdicts[+d.j]:+d.j;state.offset=0;table();}
     if(d.clear){state[d.clear]=['source','v'].includes(d.clear)?'':-1;state.offset=0;table();}
-    if(d.move){state.offset+=pageSize*(+d.move);table();document.querySelector('.feed').scrollIntoView({block:'start'});}
+    if(d.move){state.offset+=pageSize*(+d.move);table();document.querySelector('.entry')?.focus({preventScroll:true});document.querySelector('.feed').scrollIntoView({block:'start'});}
     if(d.row)details(data.find(a=>a.id===+d.row));
     if(d.page){
         auditOffset+=Number(d.page)*auditPageSize;
@@ -451,6 +461,9 @@ for(const event of ['mouseover','focusin','mouseout','focusout']){
 document.addEventListener('change',e=>{if(e.target.id==='period'){state.hours=+e.target.value;state.offset=0;monitor();}});
 document.addEventListener('input',e=>{if(e.target.id==='query'){state.q=e.target.value;state.offset=0;table();}});
 window.addEventListener('resize',ribbons);
+document.querySelector('.skip').onclick=e=>{
+    e.preventDefault();main.querySelector('h1').focus();
+};
 window.addEventListener('hashchange',navigate);
 $('help').innerHTML=icon('help',20);$('help').onclick=help;
 navigate();
