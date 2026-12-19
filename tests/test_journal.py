@@ -77,5 +77,12 @@ class JournalTests(unittest.TestCase):
         self.store.append({"rule": "sensitive", "outcome": "confidential"})
         self.store.read = lambda: self.fail("materialized journal")
         self.assertEqual(self.store.report(), {
-            "events": 2, "by_rule": {"DLP-01": 1, "other": 1},
+            "events": 2, "verdict_outcomes": {"other/block": 1, "other/other": 1},
+            "by_rule": {"DLP-01": 1, "other": 1},
             "by_outcome": {"block": 1, "other": 1}})
+
+    def test_report_distinguishes_review_events_from_redemptions(self):
+        for status in ("approved", "allow", "block"):
+            self.store.append({"outcome": status, "verdict": "review"})
+        self.assertEqual(self.store.report()["verdict_outcomes"],
+                         {"review/allow": 1, "review/approved": 1, "review/block": 1})
