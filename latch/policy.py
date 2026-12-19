@@ -195,7 +195,8 @@ def evaluate(proposal: dict) -> dict:
     for name, limit in (("agent", 128), ("session", 128), ("purpose", 512)):
         _metadata(proposal[name], name, limit)
     for name in ("tool", "destination"):
-        _require_text(proposal[name], name)
+        if len(_require_text(proposal[name], name)) > 1024:
+            raise ValueError("Tool and destination are limited to 1024 UTF-8 bytes each.")
     payload = _require_text(proposal["payload"], "payload")
     if not 1 <= len(payload) <= 16384 or b"\x00" in payload:
         raise ValueError("Payload must contain 1 to 16384 UTF-8 bytes without NUL")

@@ -174,6 +174,12 @@ class InputContract(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 evaluate(proposal(nodes=[record]))
 
+    def test_bounded_routing_fields(self):
+        for field in ("tool", "destination"):
+            self.assertEqual(evaluate(proposal(**{field: "λ" * 512}))["verdict"], "block")
+            with self.assertRaises(ValueError):
+                evaluate(proposal(**{field: "λ" * 513}))
+
     def test_field_types_and_sizes(self):
         for field, value in (
             ("agent", "a"*129), ("agent", "  "), ("session", None), ("session", "a"*129),

@@ -28,7 +28,7 @@ The broker passes a JSON object with exactly these fields.
 | `agent`, `session` | Nonblank printable text, up to 128 characters each |
 | `purpose` | Nonblank printable text, up to 512 characters |
 | `payload` | 1 to 16,384 bytes of UTF-8 text, with no NUL |
-| `tool`, `destination` | Strings checked against the routing table |
+| `tool`, `destination` | Up to 1,024 UTF-8 bytes each, checked against the routing table |
 | `nodes` | A list of 1 to 64 graph nodes |
 | `root` | The ID of the final source or transformation |
 
