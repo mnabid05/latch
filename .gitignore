@@ -16,3 +16,12 @@ dist/
 node_modules/
 playwright-report/
 test-results/
+*.pem
+*.p12
+*.pfx
+*.bundle
+latch-actions.json
+latch-suite.json
+proposal.json
+results.xml
+.envrc
