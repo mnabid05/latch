@@ -235,8 +235,11 @@ def _run(args):
     if args.command == "check":
         _output(explain(proposal) if args.explain else decision)
         return _EXIT[decision["verdict"]]
+    privacy = os.environ.get("LATCH_PRIVATE_IDS", "0")
+    if privacy not in ("0", "1"):
+        raise _InputError("LATCH_PRIVATE_IDS must be 0 or 1.")
     store, key = _connect()
-    gate = Gateway(store, key)
+    gate = Gateway(store, key, private_ids=privacy == "1")
     if args.command == "approve":
         return _approval(gate, proposal, args.reviewer)
     if args.command == "revoke":

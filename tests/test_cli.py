@@ -38,6 +38,7 @@ class CliTests(unittest.TestCase):
         self.addCleanup(env.stop)
         os.environ.pop("LATCH_DATABASE_URL", None)
         os.environ.pop("LATCH_CHECKPOINT", None)
+        os.environ.pop("LATCH_PRIVATE_IDS", None)
 
     def cli(self, *args, data=b"", terminal=False, confirm=None):
         stdin = io.TextIOWrapper(io.BytesIO(data), encoding="utf-8")
@@ -149,6 +150,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.cli("check", "-", data=raw, terminal=True)[0], 2)
         self.assertEqual(self.cli("authorize", "-", "--token-stdin", data=raw)[0], 2)
         self.assertFalse(self.db.exists())
+
+    def test_private_id_mode_covers_all_cli_writes(self):
+        os.environ["LATCH_PRIVATE_IDS"] = "yes"
+        self.assertEqual(self.cli("authorize", self.file)[0], 2)
+        self.assertFalse(self.db.exists())
+        os.environ["LATCH_PRIVATE_IDS"] = "1"
+        _, token, _ = self.cli("approve", self.file, "--reviewer", "operator",
+                               terminal=True, data=b"APPROVE\n")
+        self.cli("revoke", self.file, "--operator", "operator", data=token.encode())
+        self.cli("authorize", self.file)
+        audit = self.cli("audit")[1]
+        self.assertEqual(len(json.loads(audit)), 3)
+        self.assertNotIn("fixture-bot", audit)
+        self.assertNotIn("trial-1", audit)
 
     def test_aggregate_report_excludes_identifiers(self):
         self.cli("authorize", self.file)
