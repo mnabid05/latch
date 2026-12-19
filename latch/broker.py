@@ -39,9 +39,10 @@ class Limits:
     max_depth: int | None = None
     max_sessions: int | None = None
     max_deliveries: int | None = None
+    max_bytes: int | None = None
 
     def __post_init__(self):
-        for value in (self.max_depth, self.max_sessions, self.max_deliveries):
+        for value in (self.max_depth, self.max_sessions, self.max_deliveries, self.max_bytes):
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError("Limits must be nonnegative integers or None.")
         if self.max_sessions == 0:
@@ -60,14 +61,20 @@ class _Family:
         self.lock = Lock()
         self.sessions = {session}
         self.deliveries = 0
+        self.bytes_used = 0
 
-    def reserve(self):
+    def reserve(self, size):
         cap = self.limits.max_deliveries
         if cap is not None and self.deliveries >= cap:
             raise PermissionError("Delivery budget exhausted.")
+        limit = self.limits.max_bytes
+        if limit is not None and self.bytes_used + size > limit:
+            raise PermissionError("Payload byte budget exhausted.")
         self.deliveries += 1
+        self.bytes_used += size
 
-    def refund(self):
+    def refund(self, size):
+        self.bytes_used -= size
         self.deliveries -= 1
 
 
@@ -167,13 +174,14 @@ class Run:
             self._gateway.check(proposal)
             # Reserve before the journal write. Unknown commit status must
             # leave the slot charged. Only explicit denials release it.
-            self._family.reserve()
+            size = len(proposal["payload"].encode("utf-8"))
+            self._family.reserve(size)
             result = self._gateway.authorize(proposal, token)
             if result["authorized"] is True:
                 self._outbox.append(Delivery(proposal["tool"], proposal["destination"],
                                              proposal["payload"], result["seq"]))
             else:
-                self._family.refund()
+                self._family.refund(size)
             return result
 
     @property

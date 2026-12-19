@@ -66,3 +66,11 @@ class FamilyTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             root.submit(self.message)
         self.assertFalse(root.outbox)
+
+    def test_count_utf8_bytes_across_the_family_without_partial_reservations(self):
+        root = self.start(limits=Limits(max_bytes=9, max_deliveries=2))
+        self.child(root).submit(self.message)  # Eight bytes, six characters.
+        with self.assertRaisesRegex(PermissionError, "byte"):
+            root.submit({**self.message, "payload": "λ"})
+        root.submit({**self.message, "payload": "x"})
+        self.assertEqual(len(self.db.read()), 2)
