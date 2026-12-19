@@ -229,6 +229,14 @@ class Store:
                 for seq, body, link, digest, _ in self._verified_rows(db)
             ]
 
+    def report(self) -> dict:
+        """Publish aggregate counts only after authenticating the final record."""
+        from .report import summarize
+
+        with self._transaction() as db:
+            return summarize({"event": json.loads(body)}
+                             for _, body, _, _, _ in self._verified_rows(db))
+
     def head(self, checkpoint: dict | None = None) -> dict:
         """Authenticate the entire journal without retaining the event bodies."""
         if checkpoint is not None:

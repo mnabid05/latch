@@ -13,7 +13,6 @@ from .explain import explain
 from .gateway import Gateway
 from .policy import evaluate
 from .replay import replay
-from .report import summarize
 from .store import IntegrityError, Store, validate_checkpoint
 
 _BAD_INPUT, _REVIEW, _BLOCK, _INTEGRITY, _FAILURE = range(2, 7)
@@ -164,7 +163,7 @@ def _journal(args):
     saved = _checkpoint(args.checkpoint) if getattr(args, "checkpoint", None) else None
     store, _ = _connect(inspect=True)
     if args.command == "report":
-        _output(summarize(store.read()))
+        _output(store.report())
         return 0
     if args.command == "audit":
         _output(store.read())

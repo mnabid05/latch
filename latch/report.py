@@ -1,11 +1,12 @@
 """Aggregate a verified gateway journal without exporting identifiers."""
 
 from collections import Counter
+from collections.abc import Iterable
 
 from .policy import RULES
 
 
-def summarize(rows: list) -> dict:
+def summarize(rows: Iterable[dict]) -> dict:
     rules = {rule["id"] for rule in RULES}
     outcomes = {"allow", "review", "block", "approved"}
     by_rule, by_outcome = Counter(), Counter()
@@ -18,5 +19,5 @@ def summarize(rows: list) -> dict:
             outcome = "other"
         by_rule[rule] += 1
         by_outcome[outcome] += 1
-    return {"events": len(rows), "by_rule": dict(sorted(by_rule.items())),
+    return {"events": by_outcome.total(), "by_rule": dict(sorted(by_rule.items())),
             "by_outcome": dict(sorted(by_outcome.items()))}

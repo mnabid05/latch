@@ -71,3 +71,11 @@ class JournalTests(unittest.TestCase):
         for changes in ({"seq": True}, {"seq": 1.0}, {"extra": 1}, {"seq": 0}):
             with self.assertRaises(ValueError):
                 self.store.head({**self.store.head(), **changes})
+
+    def test_streaming_report_does_not_use_snapshot_reader(self):
+        self.store.append({"rule": "DLP-01", "outcome": "block"})
+        self.store.append({"rule": "sensitive", "outcome": "confidential"})
+        self.store.read = lambda: self.fail("materialized journal")
+        self.assertEqual(self.store.report(), {
+            "events": 2, "by_rule": {"DLP-01": 1, "other": 1},
+            "by_outcome": {"block": 1, "other": 1}})
