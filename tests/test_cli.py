@@ -143,6 +143,13 @@ class CliTests(unittest.TestCase):
         page = json.loads(self.cli("audit", "--after", "1", "--limit", "1")[1])
         self.assertEqual([r["seq"] for r in page], [2])
 
+    def test_check_reads_stdin_without_opening_storage_or_consuming_grants(self):
+        raw = self.file.read_bytes()
+        self.assertEqual(self.cli("check", "-", data=raw), self.cli("check", self.file))
+        self.assertEqual(self.cli("check", "-", data=raw, terminal=True)[0], 2)
+        self.assertEqual(self.cli("authorize", "-", "--token-stdin", data=raw)[0], 2)
+        self.assertFalse(self.db.exists())
+
     def test_aggregate_report_excludes_identifiers(self):
         self.cli("authorize", self.file)
         code, out, _ = self.cli("report")

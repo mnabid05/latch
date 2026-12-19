@@ -38,6 +38,7 @@ def _parse(argv):
     compare = command("replay", "compare simulator exports with current policy")
     compare.add_argument("file", type=Path, metavar="FILE")
     check = command("check", "preview policy without keys or database access")
+    check.description = "Use a file or - to preview a proposal from redirected stdin."
     check.add_argument("--explain", action="store_true", help="include contributing paths")
     authorize = command("authorize", "evaluate and commit an authorization decision")
     approve = command("approve", "review in a terminal and issue a one-use token")
@@ -213,7 +214,12 @@ def _run(args):
             raise _InputError(str(exc)) from None
         _output(report)
         return 7 if report["changes"] else 0
-    proposal = _load(args.file)
+    if str(args.file) == "-":
+        if args.command != "check" or sys.stdin.isatty():
+            raise _InputError("Use redirected proposal input with check only.")
+        proposal = decode(sys.stdin.buffer.read(MAX_BYTES + 1))
+    else:
+        proposal = _load(args.file)
     try:
         decision = evaluate(proposal)
     except ValueError as exc:
