@@ -43,3 +43,21 @@ class SuiteTests(unittest.TestCase):
         result = run_suite(doc)
         self.assertEqual(result["covered"], [])
         self.assertIn("FLOW-02", result["missing"])
+
+    def test_command_fails_closed_on_gaps_and_bad_input(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from latch.__main__ import main
+
+        with TemporaryDirectory() as d, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            path = Path(d) / "sample.json"
+            args = ["suite", str(path)]
+            path.write_text(json.dumps(fixture()))
+            self.assertEqual(main(args), 0)
+            self.assertEqual(main([*args, "--require-all"]), 7)
+            path.write_text(json.dumps(fixture()).replace("review", "allow"))
+            self.assertEqual(main(args), 7)
+            path.write_text("{}")
+            self.assertEqual(main(args), 2)
