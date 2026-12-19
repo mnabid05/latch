@@ -22,12 +22,21 @@ def _reject_number(_):
     raise DocumentError("Only integer numbers are accepted.")
 
 
+def _integer(text):
+    if len(text) > 20:
+        raise DocumentError("Expected a signed 64-bit integer.")
+    value = int(text)
+    if not -(2**63) <= value < 2**63:
+        raise DocumentError("Expected a signed 64-bit integer.")
+    return value
+
+
 def decode(data: bytes, *, limit=MAX_BYTES):
     if type(data) is not bytes or len(data) > limit:
         raise DocumentError(f"Expected at most {limit} bytes of UTF-8 JSON.")
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object,
-                          parse_constant=_reject_number, parse_float=_reject_number)
+                          parse_int=_integer, parse_constant=_reject_number, parse_float=_reject_number)
     except DocumentError:
         raise
     except (ValueError, RecursionError):
