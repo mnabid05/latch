@@ -184,6 +184,13 @@ class Run:
                 self._family.refund(size)
             return result
 
+    def usage(self) -> dict:
+        """Return a consistent host-only snapshot without session identifiers."""
+        with self._family.lock:
+            return {"depth": self._depth, "sessions": len(self._family.sessions),
+                    "deliveries_reserved": self._family.deliveries,
+                    "bytes_reserved": self._family.bytes_used}
+
     @property
     def outbox(self) -> tuple[Delivery, ...]:
         with self._lock:

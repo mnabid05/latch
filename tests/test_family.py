@@ -74,3 +74,13 @@ class FamilyTests(unittest.TestCase):
             root.submit({**self.message, "payload": "λ"})
         root.submit({**self.message, "payload": "x"})
         self.assertEqual(len(self.db.read()), 2)
+
+    def test_usage_is_detached_and_free_of_identifiers(self):
+        root = self.start()
+        child = self.child(root)
+        snap = child.usage()
+        snap.clear()
+        child.submit(self.message)
+        self.assertEqual(root.usage(), {"sessions": 2, "depth": 0,
+                                      "deliveries_reserved": 1, "bytes_reserved": 8})
+        self.assertEqual(child.usage()["depth"], 1)
