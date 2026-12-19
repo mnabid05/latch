@@ -14,7 +14,7 @@ def explain(proposal: dict) -> dict:
     pending = deque([root])
     while pending:
         current = pending.popleft()
-        for parent in by_id[current]["parents"]:
+        for parent in sorted(by_id[current]["parents"]):
             if parent not in toward_root:
                 toward_root[parent] = current
                 pending.append(parent)
