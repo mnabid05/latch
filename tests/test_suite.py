@@ -35,3 +35,11 @@ class SuiteTests(unittest.TestCase):
                 run_suite({"version": 1, "cases": cases})
         with self.assertRaises(ValueError):
             run_suite({**fixture(), "version": True})
+
+    def test_failed_expectations_do_not_inflate_coverage(self):
+        doc = fixture()
+        self.assertEqual(run_suite(doc)["covered"], ["FLOW-02"])
+        doc["cases"][0]["expect"]["rule"] = "FLOW-01"
+        result = run_suite(doc)
+        self.assertEqual(result["covered"], [])
+        self.assertIn("FLOW-02", result["missing"])

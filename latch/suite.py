@@ -2,7 +2,7 @@
 
 import re
 
-from .policy import evaluate, POLICY_VERSION
+from .policy import evaluate, POLICY_VERSION, RULES
 
 
 def run_suite(document: dict) -> dict:
@@ -33,5 +33,8 @@ def run_suite(document: dict) -> dict:
         actual = {k: decision[k] for k in ("verdict", "rule")}
         results.append({"id": case["id"], "expected": expected.copy(),
                         "actual": actual, "passed": actual == expected})
+    covered = {r["actual"]["rule"] for r in results if r["passed"]}
+    missing = [rule["id"] for rule in RULES if rule["id"] not in covered]
     return {"policy_version": POLICY_VERSION, "cases": results,
+            "covered": sorted(covered), "missing": missing,
             "failed": sum(not r["passed"] for r in results)}
