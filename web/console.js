@@ -87,7 +87,7 @@ function traffic(){
 const data=traffic();
 const firstScenario=data[0];
 const maxActions=5000;
-const state={page:'monitor', chart:'flow', hours:24, b:-1,t:-1,v:'',q:'',offset:0};
+const state={source:'',page:'monitor', chart:'flow', hours:24, b:-1,t:-1,v:'',q:'',offset:0};
 const groups=[['monitor','activity','Monitor'],['policies','shield','Policies'],['audit','log','Audit log']];
 let journal=D.journal, imported=false, draft, timer;
 const inPeriod=()=>data.filter(a=>a.time>now-state.hours*hour);
@@ -208,13 +208,13 @@ function timeline(rows){
 const pageSize=10;
 function filtered(){
     const term=state.q.toLowerCase().trim();
-    return inPeriod().filter(a=>(state.b<0||state.b===a.b)&&(state.t<0||state.t===a.t)&&(!state.v||state.v===a.v)&&
-        (!term||[D.agents[a.b], tools[a.t], D.routes[tools[a.t]][a.d],ruleTitle(a.rule),a.rule,labels[a.v],a.sensitivity,a.trust].join(' ').toLowerCase().includes(term)));
+    return inPeriod().filter(a=>(!state.source||a.ids.includes(state.source))&&(state.b<0||state.b===a.b)&&(state.t<0||state.t===a.t)&&(!state.v||state.v===a.v)&&
+        (!term||[D.agents[a.b], tools[a.t], D.routes[tools[a.t]][a.d],ruleTitle(a.rule),a.rule,labels[a.v],a.sensitivity,a.trust,...D.sources.filter(s=>a.ids.includes(s.id)).map(s=>s.label)].join(' ').toLowerCase().includes(term)));
 }
 function table(){
     const rows=filtered(), l=rows.length;
     if(state.offset>=l)state.offset=0;
-    const selected=[['b',D.agents[state.b]],['t',tools[state.t]],['v',labels[state.v]]].filter(pair=>pair[1]);
+    const selected=[['b',D.agents[state.b]],['t',tools[state.t]],['v',labels[state.v]],['source',D.sources.find(s=>s.id===state.source)?.label]].filter(pair=>pair[1]);
     $('chips').innerHTML=selected.map(([k,name])=>`<button class="chip" data-clear="${k}">${name}${icon('x',13)}</button>`).join('')+
         (selected.length?'<button class="link" data-cmd="clear">Clear all</button>':'');
     $('filterbtn').classList.toggle('active',!!selected.length);
@@ -279,6 +279,8 @@ function select(id,label,opts){return `<label class="field">${label}<select id="
 function filters(){
     show('Filter actions',select('ag','Agent',`<option value="-1">All agents</option>`+options(D.agents,state.b))+
         select('tool','Tool',`<option value="-1">All tools</option>`+options(tools,state.t))+
+        select('src','Contributing source',`<option value="-1">All sources</option>`+
+            options(D.sources.map(s=>s.label),D.sources.findIndex(s=>s.id===state.source)))+
         select('ver','Decision',`<option value="-1">All decisions</option>`+options(verdicts.map(v=>labels[v]),verdicts.indexOf(state.v))),
         '<button data-cmd="reset">Reset filters</button><button class="primary" data-cmd="apply">Apply filters</button>');
 }
@@ -351,7 +353,7 @@ function help(){
     <p>Source labels must come from a trusted broker. Latch does not read payload text to detect secrets or malicious instructions.</p>`,
     `<button data-cmd="new" class="primary">${icon('play',16)}Simulate action</button>`);
 }
-function reset(){Object.assign(state,{q:'',b:-1,t:-1,v:'',offset:0});}
+function reset(){Object.assign(state,{source:'',q:'',b:-1,t:-1,v:'',offset:0});}
 function run(){
     now=Date.now();
     const a=classify({...draft,time:now});
@@ -388,8 +390,8 @@ const commands={
     },
     import:()=>$('upload').click(),sample:()=>{journal=D.journal;imported=false;audit();},
     clear:()=>{reset();$('query').value='';table();},
-    reset:()=>{$('ag').value=$('tool').value=$('ver').value='-1';},
-    apply:()=>{Object.assign(state,{b:+$('ag').value,t:+$('tool').value,v:verdicts[+$('ver').value]||'',offset:0});drawer.close();table();}
+    reset:()=>{$('ag').value=$('tool').value=$('ver').value=$('src').value='-1';},
+    apply:()=>{Object.assign(state,{source:D.sources[+$('src').value]?.id||'',b:+$('ag').value,t:+$('tool').value,v:verdicts[+$('ver').value]||'',offset:0});drawer.close();table();}
 };
 document.addEventListener('click',e=>{
     if(e.target===drawer&&e.clientX<drawer.getBoundingClientRect().left){drawer.close();return;}
@@ -398,7 +400,7 @@ document.addEventListener('click',e=>{
     if(d.cmd)commands[d.cmd]();
     if(d.chart){state.chart=d.chart;monitor();document.querySelector(`[data-chart="${d.chart}"]`).focus({preventScroll:true});}
     if(d.dim){state[d.dim]=current(d.dim,+d.j)?(d.dim==='v'?'':-1):d.dim==='v'?verdicts[+d.j]:+d.j;state.offset=0;table();}
-    if(d.clear){state[d.clear]=d.clear==='v'?'':-1;state.offset=0;table();}
+    if(d.clear){state[d.clear]=['source','v'].includes(d.clear)?'':-1;state.offset=0;table();}
     if(d.move){state.offset+=pageSize*(+d.move);table();document.querySelector('.feed').scrollIntoView({block:'start'});}
     if(d.row)details(data.find(a=>a.id===+d.row));
     if(d.audit!==undefined){

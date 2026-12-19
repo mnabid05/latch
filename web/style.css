@@ -238,3 +238,5 @@ pre{padding:16px;border-radius:10px;background:#f5f6fb;font-size:12px;overflow-w
 @media(max-width:440px){
  .feed-head .search{flex-basis:100%}.feed-head [data-cmd=suite]{margin-left:auto}
 }
+
+#chips{flex-wrap:wrap}
