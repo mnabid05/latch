@@ -32,6 +32,21 @@ class Delivery:
     audit_seq: int
 
 
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """Optional in-process caps set once by the trusted root."""
+
+    max_depth: int | None = None
+    max_sessions: int | None = None
+
+    def __post_init__(self):
+        for value in (self.max_depth, self.max_sessions):
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError("Limits must be nonnegative integers or None.")
+        if self.max_sessions == 0:
+            raise ValueError("The root requires one session.")
+
+
 class _Family:
     """Shared by a root run and all its descendants.
 
@@ -39,7 +54,8 @@ class _Family:
     second run's lock. This also permits concurrent reads on independent runs.
     """
 
-    def __init__(self, session):
+    def __init__(self, session, limits):
+        self.limits = limits
         self.lock = Lock()
         self.sessions = {session}
 
@@ -48,6 +64,7 @@ class Run:
     """One isolated, serialized run. Never expose Python objects to the model."""
 
     def __init__(self, gateway: Gateway, *, agent: str, session: str, purpose: str,
+                 limits: Limits | None = None,
                  routes: frozenset[tuple[str, str]] | None = None):
         if routes is not None and (type(routes) is not frozenset or any(
                 type(route) is not tuple or len(route) != 2 or
@@ -58,7 +75,10 @@ class Run:
         if any(type(x) is not str or not x.isprintable() or not x.strip() or len(x) > limit
                for x, limit in ((agent, 128), (session, 128), (purpose, 512))):
             raise ValueError("Invalid host identity, session or purpose.")
-        self._family = _Family(session)
+        if limits is not None and type(limits) is not Limits:
+            raise ValueError("Expected immutable run limits.")
+        self._family = _Family(session, limits or Limits())
+        self._depth = 0
         self._gateway = gateway
         self._identity = {"agent": agent, "session": session, "purpose": purpose}
         self._sources: dict[str, Source] = {}
@@ -91,11 +111,17 @@ class Run:
                 raise ValueError("A handoff requires a unique session in this run family.")
             if not self._sources:
                 raise ValueError("Cannot transfer an unrecorded context.")
+            limits = self._family.limits
+            if limits.max_depth is not None and self._depth >= limits.max_depth:
+                raise PermissionError("Handoff depth exhausted.")
+            if limits.max_sessions is not None and len(self._family.sessions) >= limits.max_sessions:
+                raise PermissionError("Session budget exhausted.")
             child = Run(self._gateway, agent=agent, session=session, purpose=purpose,
                         routes=self._routes if routes is None else routes)
             if self._routes is not None and not child._routes.issubset(self._routes):
                 raise PermissionError("Delegation cannot expand route permissions.")
             child._sources = self._sources.copy()  # Source values are frozen.
+            child._depth = self._depth + 1
             child._family = self._family
             self._family.sessions.add(session)
             return child

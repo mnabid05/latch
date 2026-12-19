@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from latch.broker import Run, Source
+from latch.broker import Limits, Run, Source
 from latch.gateway import Gateway
 from latch.store import Store
 
@@ -36,3 +36,15 @@ class FamilyTests(unittest.TestCase):
                 self.child(run)
         # Independent roots have separate registries.
         self.child(self.start())
+
+    def test_depth_and_total_session_caps_are_independent(self):
+        root = self.start(limits=Limits(max_depth=1, max_sessions=3))
+        first = self.child(root)
+        with self.assertRaisesRegex(PermissionError, "depth"):
+            self.child(first, "nested")
+        self.child(root, "nested")
+        with self.assertRaisesRegex(PermissionError, "Session"):
+            self.child(root, "another")
+        for kwargs in ({"max_depth": True}, {"max_sessions": 0}, {"max_depth": -1}):
+            with self.assertRaises(ValueError):
+                Limits(**kwargs)
