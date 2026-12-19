@@ -2,6 +2,8 @@
 
 **An authorization gateway for AI agents that use tools.** Latch asks which inputs influenced a proposed action, where the result would go, and whether a person approved that exact action.
 
+[Quick start](#try-it-in-a-minute) · [Operator guide](docs/cli.md) · [Threat model](docs/threat-model.md) · [Release notes](CHANGELOG.md) · [Security](SECURITY.md)
+
 Imagine Scout reads a vendor webpage and an internal launch plan. The page is public, but its author could influence Scout’s draft. The plan is trusted, but its contents are private. Keeping only the most sensitive input loses the webpage’s influence. Latch carries both facts forward through every transformation.
 
 | Proposed action | Decision | Reason |
@@ -13,6 +15,10 @@ Imagine Scout reads a vendor webpage and an internal launch plan. The page is pu
 This is a defensive research prototype. All examples use synthetic sources, fictional addresses and an in-memory outbox. No model account, network connection or database service is needed for the default path.
 
 ## Try it in a minute
+
+Download the [source ZIP](https://github.com/mnabid05/latch/archive/refs/heads/main.zip)
+and extract it, or clone `https://github.com/mnabid05/latch.git`. GitHub
+displays the source of the HTML file. Run the local copy to use the simulator.
 
 1. Open [Latch.html](Latch.html) in a browser. Click the first **Scout** row and inspect the two sources and the decisions each would produce alone.
 2. Choose **Simulate variant**. Switch to `chat.post` and leave the destination at `#team`. The decision changes to **Review**. Deselect **Vendor webpage** to model a fresh run using only the launch plan. The result becomes **Allowed**.
@@ -31,6 +37,24 @@ The first command runs six decisions in a temporary SQLite journal. Watch the ch
 
 For a read-only policy check, run `python3 -m latch check examples/block.json`. The expected exit code is 4. Replace the example path with a downloaded proposal to check it independently. See the [operator guide](docs/cli.md) for interactive approvals, persistent storage and checkpoints.
 
+## Test the policy you intend to enforce
+
+```sh
+python3 -m latch suite examples/suite.json --require-all
+python3 verify_release.py
+```
+
+The [sample suite](examples/suite.json) includes one human-readable
+expectation for each of the nine rules. A block is a passing case when
+the rule and verdict match the expectation. A mismatch exits with code 7.
+Use `--format junit` for test runners.
+
+In the simulator, open **Compare all 7 destinations** to keep the input
+set fixed while changing routes. Filter by **Contributing source** and
+choose **Suite JSON** to keep a regression set. Review expected outcomes
+before trusting a generated suite. Use `python3 -m latch suite latch-suite.json`
+to check it against a different build.
+
 ## Follow a decision across agents
 
 Run `python3 -m latch check examples/block.json --explain`. The result
@@ -40,6 +64,10 @@ outside influence and the other determines the data classification.
 - **Limit delegation.** The broker can restrict a run to exact tool and
   destination pairs. Child runs inherit all observed sources. They can
   narrow the permitted routes but cannot expand them.
+- **Share a budget.** Give the parent and its descendants one limit on
+  sessions, depth, deliveries or payload bytes. In `reference_run.py` the
+  first writer uses the only slot. The second writer stops before dispatch.
+  These limits apply in one host process.
 - **Cancel a grant.** An authenticated host can race a cancellation against
   redemption. Only one transaction can spend the nonce on an intact journal.
 - **Detect rollback.** Set `LATCH_CHECKPOINT` to a protected, nonempty
@@ -84,6 +112,12 @@ These counts measure agreement with the written rules. They say nothing about ho
 - The sample broker conservatively includes every input in one run. A clean run must use isolated memory. Clearing a label while keeping the same draft or model context is unsafe.
 - Run a real tool only after an explicit `authorized is True` from the gateway. Reject on exceptions, recheck final recipients and prevent duplicate downstream delivery. No actual dispatch adapter is included.
 - For PostgreSQL, follow the [Neon setup guide](docs/neon.md). The optional live test needs a dedicated empty database. No credentials are bundled. The default test suite makes no outbound requests when `LATCH_TEST_DATABASE_URL` is unset.
+
+## Working on Latch
+
+The [contribution guide](CONTRIBUTING.md) covers the offline release check,
+browser smoke test and reproducible console build. See [security reporting](SECURITY.md)
+before sharing an issue that could expose sensitive details.
 
 ## Design references
 
