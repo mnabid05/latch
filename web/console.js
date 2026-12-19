@@ -261,14 +261,18 @@ function parseJournal(bytes){
     }
     return input;
 }
+let auditKey=null;
 function audit(){
+    const rows=auditKey?journal.filter(r=>r.event.fingerprint===auditKey):journal;
     main.innerHTML=`<div class="page-head"><h1>Audit log</h1><div class="actions">${imported?'<button data-cmd="sample">Use sample</button>':''}
     <input id="upload" hidden type="file" accept=".json,application/json"><button data-cmd="import">${icon('upload')}Open CLI export</button></div></div>
-    <section class="panel pad"><div class="inline"><h2>${imported?'Imported journal':'Sample journal'}</h2>${tag(journal.length+' events')}</div>
+    <section class="panel pad"><div class="inline"><h2>${imported?'Imported journal':'Sample journal'}</h2>${tag(rows.length+' of '+journal.length+' events')}</div>
     <p>${imported?'The sequence and adjacent links are consistent. This view cannot authenticate the entries.':'These seven events came from a separate Python test run. An approved draft was changed, then retried exactly and replayed.'}
     Verify the original database with <code>python3 -m latch verify</code>. This offline viewer has no signing key.</p>
     <details><summary>How to open your own journal</summary><p>From the project directory, run <code>python3 -m latch audit &gt; audit.json</code> with the journal key and database configured. Open the resulting JSON here. The file stays in this tab. An export can contain private identifiers.</p></details></section>
-    <section class="panel journal">${journal.map(({seq,digest,event:e},i)=>`<button class="audit-line" data-audit="${i}"><code>#${seq}</code>
+    ${auditKey?`<div class="audit-filter"><span>Same proposal <code>${auditKey.slice(0,12)}…</code></span>
+    <button class="link" data-cmd="allEvents">Show all events</button></div>`:''}
+    <section class="panel journal">${rows.map(({seq,digest,event:e})=>`<button class="audit-line" data-audit="${seq-1}"><code>#${seq}</code>
     <div><h3>${esc(e.agent)} <span class="secondary">/</span> <code>${esc(e.tool)}</code></h3><p>${esc(e.message)}</p></div>
     ${badge(e.outcome)}<code class="hash">${digest.slice(0,12)}…</code>${icon('right')}</button>`).join('')||'<div class="empty">This journal contains no events.</div>'}</section>`;
     $('upload').onchange=async e=>{
@@ -277,7 +281,7 @@ function audit(){
             if(file.size>5*1024*1024)throw Error();
             const input=parseJournal(await file.arrayBuffer());
             if(!e.target.isConnected)return;
-            if(state.page==='audit'){journal=input;imported=true;audit();}
+            if(state.page==='audit'){auditKey=null;journal=input;imported=true;audit();}
         }catch{e.target.value='';notify('Cannot open this journal. Use a UTF-8 gateway export starting at entry 1 with valid links, up to 5 MiB and 5,000 records.');}
     };
 }
@@ -400,7 +404,8 @@ const commands={
         }
         save('latch-actions.json',actions);
     },
-    import:()=>$('upload').click(),sample:()=>{journal=D.journal;imported=false;audit();},
+    allEvents:()=>{auditKey=null;audit();},
+    import:()=>$('upload').click(),sample:()=>{auditKey=null;journal=D.journal;imported=false;audit();},
     clear:()=>{reset();$('query').value='';table();},
     reset:()=>{$('ag').value=$('tool').value=$('ver').value=$('src').value='-1';},
     apply:()=>{Object.assign(state,{source:D.sources[+$('src').value]?.id||'',b:+$('ag').value,t:+$('tool').value,v:verdicts[+$('ver').value]||'',offset:0});drawer.close();table();}
@@ -415,10 +420,15 @@ document.addEventListener('click',e=>{
     if(d.clear){state[d.clear]=['source','v'].includes(d.clear)?'':-1;state.offset=0;table();}
     if(d.move){state.offset+=pageSize*(+d.move);table();document.querySelector('.feed').scrollIntoView({block:'start'});}
     if(d.row)details(data.find(a=>a.id===+d.row));
+    if(d.related!==undefined){
+        auditKey=journal[+d.related].event.fingerprint;
+        drawer.close();audit();
+    }
     if(d.audit!==undefined){
         const a=journal[+d.audit];
         show('Journal entry #'+a.seq,`<div class="inline">${badge(a.event.outcome)}${tag(a.event.rule)}</div><p>${esc(a.event.message)}</p>
-        <h3>Record metadata</h3><pre>${esc(JSON.stringify(a,null,2))}</pre><p>Only the original journal and signing key can verify the HMAC.</p>`);
+        <h3>Record metadata</h3><pre>${esc(JSON.stringify(a,null,2))}</pre><p>Only the original journal and signing key can verify the HMAC.</p>`,
+        `<button class="primary" data-related="${a.seq-1}">View same proposal (${journal.filter(r=>r.event.fingerprint===a.event.fingerprint).length})</button>`);
     }
 });
 for(const event of ['mouseover','focusin','mouseout','focusout']){
