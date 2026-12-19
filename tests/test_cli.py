@@ -127,6 +127,14 @@ class CliTests(unittest.TestCase):
             self.assertEqual(5, self.cli(cmd, *args)[0])
         self.assertEqual(3, self.cli("check", self.file)[0])
 
+    def test_inspection_cannot_create_or_bootstrap_a_journal(self):
+        for cmd in ("verify", "report", "checkpoint", "audit"):
+            self.assertEqual(self.cli(cmd)[:2], (6, ""))
+            self.assertFalse(self.db.exists())
+        self.db.touch()
+        self.assertEqual(self.cli("verify")[:2], (6, ""))
+        self.assertEqual(self.db.stat().st_size, 0)
+
     def test_aggregate_report_excludes_identifiers(self):
         self.cli("authorize", self.file)
         code, out, _ = self.cli("report")
@@ -227,7 +235,8 @@ class CliTests(unittest.TestCase):
         os.environ["LATCH_DATABASE_URL"] = url
         with patch("latch.__main__.Store", side_effect=RuntimeError(url)) as connect:
             code, out, err = self.cli("verify")
-            connect.assert_called_once_with(url, bytes.fromhex(os.environ["LATCH_KEY_HEX"]), checkpoint=None)
+            connect.assert_called_once_with(url, bytes.fromhex(os.environ["LATCH_KEY_HEX"]),
+                                             checkpoint=None, initialize=False)
         self.assertEqual((6, ""), (code, out))
         self.assertNotIn("example-secret", err)
 

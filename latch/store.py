@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+from pathlib import Path
 import re
 import sqlite3
 import time
@@ -65,7 +66,8 @@ class Store:
     insertion in one transaction, with the nonce committed in that same row.
     """
 
-    def __init__(self, location: str, key: bytes, *, checkpoint: dict | None = None):
+    def __init__(self, location: str, key: bytes, *, checkpoint: dict | None = None,
+                 initialize: bool = True):
         self._anchor = None
         if checkpoint is not None:
             if (type(checkpoint) is not dict or set(checkpoint) != {"seq", "digest"}
@@ -82,6 +84,10 @@ class Store:
         if not self._pg and (self._location in ("", ":memory:") or "://" in self._location):
             raise ValueError("Use a persistent SQLite path or PostgreSQL URL.")
         self._table = "public.latch_audit_v1" if self._pg else "latch_audit_v1"
+        self._initialize = initialize
+        if not initialize:
+            # Never create a database or a table during inspection.
+            return
         with self._transaction(write=True) as db:
             # An owner can bootstrap once, then a SELECT + INSERT role can run.
             if self._pg and db.execute(
@@ -110,7 +116,11 @@ class Store:
                     db.execute("SELECT pg_catalog.pg_advisory_xact_lock(1279349832, 1)")
                 yield db
         else:
-            with closing(sqlite3.connect(self._location, timeout=15)) as db, db:
+            location = self._location
+            if not self._initialize:
+                mode = "rw" if write else "ro"
+                location = Path(location).absolute().as_uri() + "?mode=" + mode
+            with closing(sqlite3.connect(location, timeout=15, uri=not self._initialize)) as db, db:
                 # Keep malformed TEXT distinguishable from a database outage.
                 db.text_factory = lambda data: data.decode("utf-8", "surrogateescape")
                 db.execute("PRAGMA trusted_schema = OFF")

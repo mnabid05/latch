@@ -94,7 +94,7 @@ def _output(value, stream=None):
     print(json.dumps(value, indent=2, ensure_ascii=True, allow_nan=False), file=stream)
 
 
-def _connect():
+def _connect(*, inspect=False):
     secret = os.environ.get("LATCH_KEY_HEX", "")
     if not re.fullmatch(r"[a-fA-F0-9]{64}", secret):
         raise _InputError("Set LATCH_KEY_HEX to exactly 64 hexadecimal digits.")
@@ -114,6 +114,8 @@ def _connect():
         pinned = _checkpoint(Path(os.environ["LATCH_CHECKPOINT"]))
         if pinned["seq"] == 0:
             raise _InputError("A pinned checkpoint must refer to a nonempty history.")
+    if inspect:
+        return Store(location, key, checkpoint=pinned, initialize=False), key
     return Store(location, key, checkpoint=pinned), key
 
 
@@ -164,7 +166,7 @@ def _checkpoint(path):
 
 def _journal(args):
     saved = _checkpoint(args.checkpoint) if getattr(args, "checkpoint", None) else None
-    store, _ = _connect()
+    store, _ = _connect(inspect=True)
     rows = store.read()  # Authenticate the entire snapshot before emitting any of it.
     if args.command == "report":
         _output(summarize(rows))
